@@ -26,6 +26,8 @@ data class GameState(val raw: IntArray = IntArray(0)) {
     val assetGeneration get() = at(21)
     val fontHeight get() = at(22)
     val inGame get() = at(23) == 1
+    /** How far holding the skip button has got through a cutscene, 0..1000. */
+    val skipHold get() = at(32)
 
     /** The pad button (K_GAMEPAD_* - base) bound to input slot [slot], 4..11; -1 if none. */
     fun padFor(slot: Int): Int = if (slot in 4..11 && raw.size > 24 + slot - 4) at(24 + slot - 4) else -1
@@ -50,6 +52,8 @@ data class GameState(val raw: IntArray = IntArray(0)) {
         const val MODAL_SAVES = 6
         /** A dialogue: it stays on the top screen; only the hints change. */
         const val MODAL_DIALOG = 7
+        /** A cutscene on the top screen: the panel shows how to skip it. */
+        const val MODAL_VIDEO = 8
 
         // COMMON.H behaviours
         const val C_NORMAL = 0

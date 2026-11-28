@@ -1,6 +1,9 @@
 package org.lbalab.lba2cc.ds
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -111,6 +114,7 @@ fun CompanionScreen() {
     CompositionLocalProvider(LocalAssets provides assets) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             when {
+                state.valid && state.modal == G.MODAL_VIDEO -> VideoScreen(state)
                 state.valid && state.modal == G.MODAL_HOLOMAP -> HolomapPad(state)
                 state.valid && state.modal != G.MODAL_NONE && state.modal != G.MODAL_DIALOG -> ModalScreen(state)
                 // Logos, intro and loading: no hero yet, so no panel, only the name.
@@ -507,6 +511,44 @@ private fun ModalScreen(s: GameState) {
         }
         // The pad is right under the screen, so no on-screen keys: only what its buttons do here.
         HintBar(s, Modifier.fillMaxWidth().padding(8.dp).height(52.dp))
+    }
+}
+
+/** A cutscene plays on the top screen; this side only says how to skip it. */
+@Composable
+private fun VideoScreen(s: GameState) {
+    // Polled every 50 ms; a short glide keeps the bar from stepping.
+    val hold by animateFloatAsState(s.skipHold / 1000f, tween(if (s.skipHold == 0) 120 else 60, easing = LinearEasing), label = "skip")
+    // In a cutscene the bottom face button reads as Return (INPUT_BINDINGS.CPP).
+    val holdPad = (s.pad(SLOT_ACTION, "") ?: s.pad(SLOT_RETURN, ""))?.first ?: Pad.SOUTH
+    val now = s.pad(SLOT_MENUS, "")?.first
+    Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+        GameBox(Modifier.fillMaxWidth(0.62f).height(196.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GameText("Hold", 26.dp)
+                    PadGlyph(holdPad)
+                    GameText("to skip", 26.dp)
+                }
+                SkipBar(hold)
+                if (now != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PadGlyph(now)
+                        GameText("skips at once", 17.dp, Dim)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The hold's progress, as a bar framed like the game's menus. */
+@Composable
+private fun SkipBar(progress: Float) {
+    val shape = RoundedCornerShape(6.dp)
+    Box(Modifier.fillMaxWidth().height(16.dp).clip(shape).background(MagicOff).border(2.dp, Frame, shape)) {
+        if (progress > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).background(Gold))
     }
 }
 

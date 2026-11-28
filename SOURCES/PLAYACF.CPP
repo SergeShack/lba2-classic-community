@@ -17,6 +17,7 @@
 #ifdef USE_MVIDEO_SMACKER
 #include "VIDEO_SOURCE.H"
 #include "INPUT.H"
+#include "DS_BRIDGE.H"
 #include "MESSAGE.H"
 #include <AIL/VIDEO_AUDIO.H>
 #include <AIL/VIDEO_AUDIO_RESAMPLE.H>
@@ -416,6 +417,9 @@ S32 PlayAcf(const char *name) {
                 Log_Info("[VIDEO] PlayAcf: video source failed for index %d", (int)n);
             TheEnd(PROGRAM_OK, MessageNoCD);
         }
+        /* The dual-screen panel shows how to skip while this plays. */
+        DsVideoScope dsVideo;
+        int skippedByHold = 0;
 
         SetBlackPal();
         BoxReset();
@@ -604,6 +608,14 @@ S32 PlayAcf(const char *name) {
                 ManageTime();
                 if (MyKey == K_ESC || (Input & I_MENUS))
                     goto fin_play;
+                /* With the dual-screen panel up, holding the bottom face button
+                   skips too (in a modal poll it reads as Return, see
+                   INPUT_BINDINGS.CPP). A held press from before the video is
+                   masked by the InitWaitNoInput above until it is let go. */
+                if (!videoFrozen && DsBridge_VideoSkipHeld((Input & (I_ACTION_M | I_RETURN)) != 0, Timer_ClockSource())) {
+                    skippedByHold = 1;
+                    goto fin_play;
+                }
                 if (AppActive)
                     everFocused = 1;
                 /* Freeze the cinematic while the console is open or the window has
@@ -614,6 +626,7 @@ S32 PlayAcf(const char *name) {
                    held, so re-base it on resume, otherwise playback fast-forwards to
                    catch up and the (paused, then resumed) audio lags the video. */
                 if (Console_IsOpen() || (everFocused && !AppActive)) {
+                    DsBridge_VideoSkipHeld(0, 0);
                     if (!videoFrozen) {
                         if (numTracks > 0)
                             PauseVideoAudio();
@@ -688,7 +701,8 @@ S32 PlayAcf(const char *name) {
 
         HQ_ResumeSamples();
         InitWaitNoKey();
-        InitWaitNoInput(I_MENUS);
+        /* The button that skipped is still down: it must not act in the scene. */
+        InitWaitNoInput(skippedByHold ? (I_MENUS | I_ACTION_M | I_RETURN) : I_MENUS);
         s_playacf_playing = 0;
         return MyKey;
     }

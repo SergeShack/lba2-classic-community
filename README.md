@@ -40,6 +40,8 @@ An update installs over the previous version and keeps your saves. Saves and set
   weapon, and the screen that is open, including dialogues (any button: next page, Start: skip).
 - The game's menus, saved games, inventory, behaviour menu and slate open on the bottom screen while the top
   screen holds the last frame of play.
+- During a cutscene the bottom screen says how to skip it: hold B for a second (a bar fills as you hold), or press
+  Start to skip at once.
 
 ### Touch
 - Menus: tap an entry to choose it.

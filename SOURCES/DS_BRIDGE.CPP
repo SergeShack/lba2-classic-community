@@ -50,6 +50,7 @@ extern S32 ZoomPlanetDest;
  *          action, action always, return, menus, holomap): K_GAMEPAD_* minus
  *          K_GAMEPAD_BASE, or -1. Read from the live bindings, so the hints
  *          follow whatever the player's config says.
+ *   32 cutscene skip: how far the skip button's hold has got, 0..1000
  *
  * Assets (DsLink_CopyAsset), all in the game's normal palette:
  *   0..94     the game font, characters 32..126, each its advance wide
@@ -122,6 +123,38 @@ void DsBridge_ModalEnter(S32 kind) {
 
 static S32 s_dialogDepth = 0;
 static S32 s_inGame = 0;
+static S32 s_videoDepth = 0;
+static S32 s_skipHold = 0;
+static U32 s_skipSince = 0;
+
+/* How long the skip button is held to skip a cutscene, so a press meant for
+   the scene before it does not cost the player the film. */
+#define DS_SKIP_HOLD_MS 1000
+
+void DsBridge_VideoEnter(void) {
+    s_videoDepth++;
+    s_skipHold = 0;
+}
+
+void DsBridge_VideoLeave(void) {
+    if (s_videoDepth > 0)
+        s_videoDepth--;
+    s_skipHold = 0;
+}
+
+S32 DsBridge_VideoSkipHeld(S32 down, U32 nowMs) {
+    if (!down || !DsLink_IsActive()) {
+        s_skipHold = 0;
+        return 0;
+    }
+    if (s_skipHold == 0) {
+        s_skipSince = nowMs;
+        s_skipHold = 1;
+    }
+    const U32 held = nowMs - s_skipSince;
+    s_skipHold = held >= DS_SKIP_HOLD_MS ? 1000 : 1 + (S32)(held * 999 / DS_SKIP_HOLD_MS);
+    return held >= DS_SKIP_HOLD_MS;
+}
 
 void DsBridge_NoteGameplay(void) { s_inGame = 1; }
 
@@ -205,9 +238,13 @@ static S32 OwnedMask(S32 first) {
 }
 
 static void PublishState(void) {
-    S32 st[32];
+    S32 st[33];
     st[0] = DS_STATE_FORMAT;
-    st[1] = CurrentModal() != DS_MODAL_NONE ? CurrentModal() : (s_dialogDepth > 0 ? DS_MODAL_DIALOG : DS_MODAL_NONE);
+    /* A cutscene can start from inside a modal (a new game from the menu). */
+    st[1] = s_videoDepth > 0                  ? DS_MODAL_VIDEO
+            : CurrentModal() != DS_MODAL_NONE ? CurrentModal()
+            : s_dialogDepth > 0               ? DS_MODAL_DIALOG
+                                              : DS_MODAL_NONE;
     st[2] = ListObjet[NUM_PERSO].LifePoint;
     st[3] = MAX_LIFE_POINTS;
     st[4] = MagicLevel;
@@ -234,7 +271,8 @@ static void PublishState(void) {
         const U32 k = GamepadKeys[4 + i].Key1 ? GamepadKeys[4 + i].Key1 : GamepadKeys[4 + i].Key2;
         st[24 + i] = (k >= K_GAMEPAD_BASE && k < K_GAMEPAD_BASE + K_GAMEPAD_COUNT) ? (S32)(k - K_GAMEPAD_BASE) : -1;
     }
-    DsLink_PublishState(st, 32);
+    st[32] = s_videoDepth > 0 ? s_skipHold : 0;
+    DsLink_PublishState(st, 33);
 }
 
 /* ---------------------------------------------------------------------------
@@ -444,8 +482,9 @@ void DsBridge_PrePresent(U32 *frameBuffer, U32 pitch, U32 width, U32 height, con
     s_frameH = height;
 
     /* The holomap stays on the game display, where the globe has room; the
-       panel turns and zooms it. */
-    if (CurrentModal() == DS_MODAL_HOLOMAP)
+       panel turns and zooms it. A cutscene plays there too, even one started
+       from a modal, and is no frame to hold that display at afterwards. */
+    if (CurrentModal() == DS_MODAL_HOLOMAP || s_videoDepth > 0)
         return;
 
     if (CurrentModal() == DS_MODAL_NONE) {

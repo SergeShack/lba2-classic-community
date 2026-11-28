@@ -30,13 +30,23 @@ enum {
     DS_MODAL_SLATE = 5,
     DS_MODAL_SAVES = 6,
     /* Reported to the panel only: a dialogue stays on the game display. */
-    DS_MODAL_DIALOG = 7
+    DS_MODAL_DIALOG = 7,
+    /* Reported to the panel only: a cutscene plays on the game display. */
+    DS_MODAL_VIDEO = 8
 };
 
 void DsBridge_ModalEnter(S32 kind);
 void DsBridge_ModalLeave(void);
 void DsBridge_DialogEnter(void);
 void DsBridge_DialogLeave(void);
+/* A cutscene (PlayAcf) starts and ends; the panel shows how to skip it. */
+void DsBridge_VideoEnter(void);
+void DsBridge_VideoLeave(void);
+/* From the cutscene's input poll, with whether the skip button is down and the
+   clock in ms. True once it has been held long enough to skip; the panel
+   draws the hold's progress. Always false while the panel is off. */
+S32 DsBridge_VideoSkipHeld(S32 down, U32 nowMs);
+
 /* From the gameplay input poll: the hero is in a scene. */
 void DsBridge_NoteGameplay(void);
 
@@ -52,6 +62,12 @@ class DsModalScope {
   public:
     explicit DsModalScope(S32 kind) { DsBridge_ModalEnter(kind); }
     ~DsModalScope() { DsBridge_ModalLeave(); }
+};
+
+class DsVideoScope {
+  public:
+    DsVideoScope() { DsBridge_VideoEnter(); }
+    ~DsVideoScope() { DsBridge_VideoLeave(); }
 };
 
 class DsDialogScope {
