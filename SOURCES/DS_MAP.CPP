@@ -60,8 +60,9 @@ static S32 s_cellY[GRID_MAX][GRID_MAX];
 #define SEEN_OUTDOORS 0x10000
 /* How often (in polls) the view is checked for new ground. */
 #define SEEN_POLLS 6
-/* Outdoors the far ground is fogged, so seeing it stops this many bricks out. */
-#define SEEN_RANGE_OUTDOORS 24
+/* Ground is only marked seen this many bricks round the hero, indoors and
+   out, so the map opens as he goes rather than a whole screen at once. */
+#define SEEN_RANGE 12
 typedef struct {
     S32 key;
     U8 bits[SEEN_BYTES];
@@ -606,7 +607,7 @@ static S32 SeeView(const T_OBJET *hero) {
             if (bits[bit >> 3] >> (bit & 7) & 1)
                 continue;
             S32 in = abs(x - hx) <= 2 && abs(z - hz) <= 2;
-            if (!in && (CubeMode == 0 || (abs(x - hx) <= SEEN_RANGE_OUTDOORS && abs(z - hz) <= SEEN_RANGE_OUTDOORS))) {
+            if (!in && (x - hx) * (x - hx) + (z - hz) * (z - hz) <= SEEN_RANGE * SEEN_RANGE) {
                 S32 sx, sy;
                 in = ScreenOf(s_originX + x * SIZE_BRICK_XZ + SIZE_BRICK_XZ / 2, s_cellY[z][x],
                               s_originZ + z * SIZE_BRICK_XZ + SIZE_BRICK_XZ / 2, &sx, &sy) &&
