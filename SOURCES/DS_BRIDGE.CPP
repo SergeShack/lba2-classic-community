@@ -1,4 +1,5 @@
 #include "DS_BRIDGE.H"
+#include "DS_MAP.H"
 
 #include "C_EXTERN.H"
 #include "INPUT_BINDINGS.H"
@@ -51,12 +52,14 @@ extern S32 ZoomPlanetDest;
  *          K_GAMEPAD_BASE, or -1. Read from the live bindings, so the hints
  *          follow whatever the player's config says.
  *   32 cutscene skip: how far the skip button's hold has got, 0..1000
+ *   33.. the local map: positions and view (DS_MAP.H)
  *
  * Assets (DsLink_CopyAsset), all in the game's normal palette:
  *   0..94     the game font, characters 32..126, each its advance wide
  *   100..107  sprites: life, magic, kashes, zlitos, key, clover box empty and
  *             full, clover
  *   200+n     inventory item n (FLAG_*) as its 3D model, as the inventory shows it
+ *   250       the local map, the scene seen from above (DS_MAP.H)
  * ------------------------------------------------------------------------- */
 
 #define DS_ASSET_GLYPH 0
@@ -238,7 +241,7 @@ static S32 OwnedMask(S32 first) {
 }
 
 static void PublishState(void) {
-    S32 st[33];
+    S32 st[DS_MAP_FIRST + DS_MAP_SLOTS];
     st[0] = DS_STATE_FORMAT;
     /* A cutscene can start from inside a modal (a new game from the menu). */
     st[1] = s_videoDepth > 0                  ? DS_MODAL_VIDEO
@@ -272,7 +275,8 @@ static void PublishState(void) {
         st[24 + i] = (k >= K_GAMEPAD_BASE && k < K_GAMEPAD_BASE + K_GAMEPAD_COUNT) ? (S32)(k - K_GAMEPAD_BASE) : -1;
     }
     st[32] = s_videoDepth > 0 ? s_skipHold : 0;
-    DsLink_PublishState(st, 33);
+    const S32 live = s_inGame && s_videoDepth == 0 && CurrentModal() == DS_MODAL_NONE;
+    DsLink_PublishState(st, DS_MAP_FIRST + DsMap_Update(st, live));
 }
 
 /* ---------------------------------------------------------------------------

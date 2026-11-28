@@ -29,6 +29,30 @@ data class GameState(val raw: IntArray = IntArray(0)) {
     /** How far holding the skip button has got through a cutscene, 0..1000. */
     val skipHold get() = at(32)
 
+    // The local map (SOURCES/DS_MAP.H), from slot 33.
+    /** Changes whenever the engine has a new map picture (asset 250). */
+    val mapGeneration get() = at(33)
+    /** The hero is in a scene with nothing in front of it: the map means something. */
+    val mapLive get() = at(34) == 1
+    val heroX get() = at(35)
+    val heroZ get() = at(36)
+    /** The hero's facing, a world unit vector times 1024. */
+    val faceX get() = at(37)
+    val faceZ get() = at(38)
+    /** The world directions the top screen's right and up are, times 1024. */
+    val rightX get() = at(39)
+    val rightZ get() = at(40)
+    val upX get() = at(41)
+    val upZ get() = at(42)
+    /** The drawn part of the map, in bricks of 512 units: x0, z0, x1, z1. */
+    fun mapBound(i: Int) = at(43 + i)
+    val actorCount get() = at(47).coerceIn(0, 32)
+    /** Actor [i]: world x, world z and kind (1 a character, 2 something to push). */
+    fun actor(i: Int): Triple<Int, Int, Int> {
+        val p = at(48 + i)
+        return Triple((p and 4095) shl 3, ((p ushr 12) and 4095) shl 3, (p ushr 24) and 255)
+    }
+
     /** The pad button (K_GAMEPAD_* - base) bound to input slot [slot], 4..11; -1 if none. */
     fun padFor(slot: Int): Int = if (slot in 4..11 && raw.size > 24 + slot - 4) at(24 + slot - 4) else -1
 

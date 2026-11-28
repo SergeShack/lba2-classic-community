@@ -42,6 +42,9 @@ An update installs over the previous version and keeps your saves. Saves and set
   screen holds the last frame of play.
 - During a cutscene the bottom screen says how to skip it: hold B for a second (a bar fills as you hold), or press
   Start to skip at once.
+- The Map tile puts a live map of the scene in place of the behaviour and weapon rows: the room or island area seen
+  from above and turned the way the top screen looks, Twinsen as a gold arrow, the other characters as dots and the
+  ways out in gold.
 
 ### Touch
 - Menus: tap an entry to choose it.

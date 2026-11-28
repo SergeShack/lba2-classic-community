@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-#define DS_STATE_MAX 64
+#define DS_STATE_MAX 96
 #define DS_CMD_MAX 96
 
 /* Called from the companion's thread. */

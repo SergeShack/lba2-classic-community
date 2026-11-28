@@ -95,9 +95,11 @@ private const val VERSION_LABEL = "v" + org.lbalab.lba2cc.BuildConfig.VERSION_NA
 fun CompanionScreen() {
     var state by remember { mutableStateOf(GameState()) }
     var assets by remember { mutableStateOf(GameAssets.EMPTY) }
+    var map by remember { mutableStateOf<ImageBitmap?>(null) }
+    var mapGen by remember { mutableIntStateOf(0) }
     val cache = java.io.File(androidx.compose.ui.platform.LocalContext.current.filesDir, "panel")
     LaunchedEffect(Unit) {
-        val buf = IntArray(64)
+        val buf = IntArray(96)
         while (true) {
             val n = DsLink.state(buf)
             val next = GameState(buf.copyOf(n))
@@ -107,7 +109,12 @@ fun CompanionScreen() {
                     GameAssets.load(next.assetGeneration, next.fontHeight, cache)
                 }
             }
-            delay(if (state.modal != G.MODAL_NONE) 50 else 100)
+            if (next.valid && next.mapGeneration != mapGen && next.mapGeneration > 0) {
+                mapGen = next.mapGeneration
+                map = withContext(Dispatchers.Default) { LocalMap.load() }
+            }
+            // The map follows the hero, so it is read as often as a menu's frames.
+            delay(if (state.modal != G.MODAL_NONE || state.mapLive) 50 else 100)
         }
     }
 
@@ -124,7 +131,7 @@ fun CompanionScreen() {
                         GameText(VERSION_LABEL, 16.dp, Dim)
                     }
                 }
-                else -> PanelScreen(state)
+                else -> PanelScreen(state, map)
             }
         }
     }
@@ -210,11 +217,16 @@ private fun GameBox(
 /* ------------------------------------------------------------------------ */
 
 @Composable
-private fun PanelScreen(s: GameState) {
+private fun PanelScreen(s: GameState, map: ImageBitmap?) {
     val a = LocalAssets.current
+    val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("panel", android.content.Context.MODE_PRIVATE)
+    var showMap by remember { mutableStateOf(prefs.getBoolean("map", false)) }
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         StatusBox(s)
-        Row(Modifier.fillMaxWidth().weight(1.2f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        // The map takes the place of the behaviour and weapon rows; the pad still switches both.
+        if (showMap) {
+            GameBox(Modifier.fillMaxWidth().weight(2.35f)) { LocalMapView(s, map) }
+        } else Row(Modifier.fillMaxWidth().weight(1.2f), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Behaviour("Normal", s.behaviour == G.C_NORMAL, Slot.NORMAL)
             Behaviour("Sporty", s.behaviour == G.C_SPORTIF, Slot.SPORTY)
             Behaviour("Aggressive", s.behaviour == G.C_AGRESSIF, Slot.AGGRESSIVE)
@@ -224,7 +236,7 @@ private fun PanelScreen(s: GameState) {
                     s.behaviour == G.C_JETPACK || s.behaviour == G.C_PROTOPACK, Slot.JETPACK, weight = 0.8f)
             }
         }
-        Row(Modifier.fillMaxWidth().weight(1.15f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!showMap) Row(Modifier.fillMaxWidth().weight(1.15f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for ((flag, name, key) in WEAPONS) {
                 val owned = s.owns(flag) && (flag != G.FLAG_PISTOLASER || s.laserUsable)
                 val active = when (flag) {
@@ -241,6 +253,10 @@ private fun PanelScreen(s: GameState) {
                 s.owns(G.FLAG_MECA_PINGOUIN)) { DsLink.pressSlot(Slot.PENGUIN) }
             Tile("Protection", a.item(G.FLAG_PROTECTION), s.owns(G.FLAG_PROTECTION)) { DsLink.pressSlot(Slot.PROTECTION) }
             Tile("Lightning", a.item(G.FLAG_ANNEAU_FOUDRE), s.owns(G.FLAG_ANNEAU_FOUDRE)) { DsLink.pressSlot(Slot.LIGHTNING) }
+            Tile("Map", null, true, selected = showMap) {
+                showMap = !showMap
+                prefs.edit().putBoolean("map", showMap).apply()
+            }
             Tile("Menu", null, true) { DsLink.send("esc") }
         }
         HintBar(s, Modifier.fillMaxWidth().height(58.dp))
