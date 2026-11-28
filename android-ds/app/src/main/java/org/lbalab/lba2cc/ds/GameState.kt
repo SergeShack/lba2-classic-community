@@ -47,9 +47,12 @@ data class GameState(val raw: IntArray = IntArray(0)) {
     /** The drawn part of the map, in bricks of 512 units: x0, z0, x1, z1. */
     fun mapBound(i: Int) = at(43 + i)
     val actorCount get() = at(47).coerceIn(0, 32)
+    /** World position of the map picture's first pixel (negative outdoors, where neighbours are drawn round it). */
+    val mapOriginX get() = at(48)
+    val mapOriginZ get() = at(49)
     /** Actor [i]: world x, world z and kind (1 a character, 2 something to push). */
     fun actor(i: Int): Triple<Int, Int, Int> {
-        val p = at(48 + i)
+        val p = at(50 + i)
         return Triple((p and 4095) shl 3, ((p ushr 12) and 4095) shl 3, (p ushr 24) and 255)
     }
 

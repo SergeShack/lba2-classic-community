@@ -40,13 +40,14 @@ import kotlin.math.min
  * with the hero's arrow and the other actors over it.
  */
 object LocalMap {
-    /** The picture's asset id and its scale: 4 pixels a brick, 128 world units a pixel. */
+    /** The picture's asset id and its scale: 4 pixels a brick, 128 world units a pixel; up to 768 a side outdoors. */
     const val ASSET = 250
     const val UNITS_PER_PX = 128f
     const val BRICK = 512f
 
-    private val buffer: ByteBuffer = ByteBuffer.allocateDirect(256 * 256 * 4).order(ByteOrder.nativeOrder())
-    private val ints = IntArray(256 * 256)
+    private const val MAX_SIDE = 768
+    private val buffer: ByteBuffer = ByteBuffer.allocateDirect(MAX_SIDE * MAX_SIDE * 4).order(ByteOrder.nativeOrder())
+    private val ints = IntArray(MAX_SIDE * MAX_SIDE)
 
     fun load(): ImageBitmap? {
         val size = IntArray(2)
@@ -126,9 +127,9 @@ private fun DrawScope.drawMap(s: GameState, picture: ImageBitmap, angle: Float, 
         return Offset(size.width / 2 + (dx * rx + dz * rz) * scale, size.height / 2 - (dx * ux + dz * uz) * scale)
     }
 
-    // Picture pixel (u, v) is world (u, v) * 128: one affine map to the screen.
+    // Picture pixel (u, v) is world origin + (u, v) * 128: one affine map to the screen.
     val k = LocalMap.UNITS_PER_PX * scale
-    val origin = toScreen(0f, 0f)
+    val origin = toScreen(s.mapOriginX.toFloat(), s.mapOriginZ.toFloat())
     val m = Matrix().apply {
         values[Matrix.ScaleX] = rx * k
         values[Matrix.SkewY] = -ux * k

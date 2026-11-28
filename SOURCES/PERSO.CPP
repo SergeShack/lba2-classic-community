@@ -1,5 +1,6 @@
 #include "C_EXTERN.H"
 #include "DS_BRIDGE.H"
+#include "DS_MAP.H"
 
 #include <SYSTEM/INPUT_FLOW.H>
 #include <POLYGON/POLYFILT.H>
@@ -305,6 +306,9 @@ void InitGameLists() {
 void InitGame(int argc) {
     /*-------------------------------------------------------------------------*/
     UnsetClip();
+
+    /* A new game has seen nothing; a loaded one gets its own back in LoadGame. */
+    DsMap_NewGame();
 
     AlphaLight = 896 * MUL_ANGLE;
     BetaLight = 950 * MUL_ANGLE;

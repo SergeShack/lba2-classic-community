@@ -6,6 +6,7 @@
 /*──────────────────────────────────────────────────────────────────────────*/
 
 #include "C_EXTERN.H"
+#include "DS_MAP.H"
 #include "FOLLOWCAM.H" /* FollowCamForgetLoan */
 
 #include <stdint.h>
@@ -617,8 +618,10 @@ written = Save(GamePathname, BufSpeak + 50000L, PtrSave - (BufSpeak + 50000L));
 // debug` / `loglevel debug`. Covers every save path: AutoSaveGame
 // (autosave.lba), CurrentSaveGame (current.lba), and the menu's named saves --
 // GamePathname distinguishes which, NumCube which scene.
-if (written)
+if (written) {
     Log_Debug("save: wrote \"%s\" (cube %d)", GamePathname, (int)NumCube);
+    DsMap_SaveFor(GamePathname);
+}
 return written;
 }
 
@@ -877,6 +880,8 @@ S32 LoadGame(void) {
     }
 
     SaveTimer();
+
+    DsMap_LoadFor(GamePathname);
 
     return flaginit;
 

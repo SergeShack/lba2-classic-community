@@ -243,16 +243,21 @@ private fun PanelScreen(s: GameState, map: ImageBitmap?) {
                     G.FLAG_CONQUE -> s.behaviour == G.C_CONQUE
                     else -> s.weapon == flag && owned
                 }
-                Tile(name, a.item(flag), owned, active) { DsLink.pressSlot(Slot.WEAPON_1 + key - 1) }
+                if (s.owns(flag)) Tile(name, a.item(flag), owned, active) { DsLink.pressSlot(Slot.WEAPON_1 + key - 1) }
+                else Unknown()
             }
         }
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Tile("Inventory", null, true) { DsLink.pressSlot(Slot.INVENTORY) }
-            Tile("Holomap", a.item(G.FLAG_HOLOMAP), s.owns(G.FLAG_HOLOMAP)) { DsLink.pressSlot(Slot.HOLOMAP) }
-            Tile(if (s.penguins > 0) "Penguin x${s.penguins}" else "Penguin", a.item(G.FLAG_MECA_PINGOUIN),
-                s.owns(G.FLAG_MECA_PINGOUIN)) { DsLink.pressSlot(Slot.PENGUIN) }
-            Tile("Protection", a.item(G.FLAG_PROTECTION), s.owns(G.FLAG_PROTECTION)) { DsLink.pressSlot(Slot.PROTECTION) }
-            Tile("Lightning", a.item(G.FLAG_ANNEAU_FOUDRE), s.owns(G.FLAG_ANNEAU_FOUDRE)) { DsLink.pressSlot(Slot.LIGHTNING) }
+            if (s.owns(G.FLAG_HOLOMAP)) Tile("Holomap", a.item(G.FLAG_HOLOMAP), true) { DsLink.pressSlot(Slot.HOLOMAP) }
+            else Unknown()
+            if (s.owns(G.FLAG_MECA_PINGOUIN)) Tile(if (s.penguins > 0) "Penguin x${s.penguins}" else "Penguin",
+                a.item(G.FLAG_MECA_PINGOUIN), true) { DsLink.pressSlot(Slot.PENGUIN) }
+            else Unknown()
+            if (s.owns(G.FLAG_PROTECTION)) Tile("Protection", a.item(G.FLAG_PROTECTION), true) { DsLink.pressSlot(Slot.PROTECTION) }
+            else Unknown()
+            if (s.owns(G.FLAG_ANNEAU_FOUDRE)) Tile("Lightning", a.item(G.FLAG_ANNEAU_FOUDRE), true) { DsLink.pressSlot(Slot.LIGHTNING) }
+            else Unknown()
             Tile("Map", null, true, selected = showMap) {
                 showMap = !showMap
                 prefs.edit().putBoolean("map", showMap).apply()
@@ -334,6 +339,12 @@ private fun RowScope.Behaviour(name: String, selected: Boolean, slot: Int, weigh
     GameBox(Modifier.weight(weight).fillMaxHeight(), selected, onPress = { DsLink.pressSlot(slot) }) {
         GameText(name, 24.dp)
     }
+}
+
+/** A slot for something not found yet: an empty frame, so the panel gives nothing away. */
+@Composable
+private fun RowScope.Unknown() {
+    GameBox(Modifier.weight(1f).fillMaxHeight()) { GameText("?", 22.dp, Dim) }
 }
 
 @Composable

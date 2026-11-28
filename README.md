@@ -44,7 +44,9 @@ An update installs over the previous version and keeps your saves. Saves and set
   Start to skip at once.
 - The Map tile puts a live map of the scene in place of the behaviour and weapon rows: the room or island area seen
   from above and turned the way the top screen looks, Twinsen as a gold arrow, the other characters as dots and the
-  ways out in gold. It only shows what you have already seen on the top screen.
+  ways out in gold. Outdoors the neighbouring parts of the island are drawn too. It only shows what you have already
+  seen on the top screen, and that is kept with each saved game.
+- Weapons and items you have not found yet show as an empty tile, so the panel gives nothing away.
 
 ### Touch
 - Menus: tap an entry to choose it.
