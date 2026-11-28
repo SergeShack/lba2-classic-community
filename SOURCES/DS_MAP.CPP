@@ -2,11 +2,14 @@
 
 #include "C_EXTERN.H"
 #include "CONTROL.H"
+#include "DIRECTORIES.H"
 #include "GRILLE.H"
 
 #include <SYSTEM/DS_LINK.H>
 
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* The picture: 4 pixels a brick (512 world units), 64 bricks a side. */
@@ -26,8 +29,33 @@
 #define FLOOR_STEP 2
 #define FLOOR_POLLS 30
 
+/* The whole scene as drawn, and what is published: only the cells the hero
+   has seen. */
+static U32 s_full[MAP_SIZE * MAP_SIZE];
 static U32 s_map[MAP_SIZE * MAP_SIZE];
 static S32 s_gen = 0;
+
+/* World height of each cell's top as drawn; NO_CELL where nothing is. */
+#define NO_CELL (-0x7FFFFFFF)
+static S32 s_cellY[MAP_CELLS][MAP_CELLS];
+
+/* What the player has seen, a bit a brick, by scene. Kept in the user folder
+   between runs, so the map does not show what the top screen has not. */
+#define SEEN_SCENES 256
+#define SEEN_BYTES (MAP_CELLS * MAP_CELLS / 8)
+#define SEEN_FILE "dsmap.bin"
+#define SEEN_MAGIC 0x314D5344u /* "DSM1" */
+/* How often (in polls) the view is checked for new ground, and the seen file
+   written while it has news. */
+#define SEEN_POLLS 6
+#define SEEN_SAVE_POLLS 600
+/* Outdoors the far ground is fogged, so seeing it stops this many bricks out. */
+#define SEEN_RANGE_OUTDOORS 24
+static U8 s_seen[SEEN_SCENES][SEEN_BYTES];
+static S32 s_seenLoaded = 0;
+static S32 s_seenDirty = 0;
+static S32 s_seenPolls = 0;
+static S32 s_savePolls = 0;
 
 /* What the picture shows now. */
 static S32 s_haveKey = 0;
@@ -60,7 +88,7 @@ static inline U32 Mix(U32 under, U32 over, S32 over256) {
 static void FillCell(S32 cx, S32 cz, U32 c) {
     for (S32 y = 0; y < MAP_PX; y++)
         for (S32 x = 0; x < MAP_PX; x++)
-            s_map[(cz * MAP_PX + y) * MAP_SIZE + cx * MAP_PX + x] = c;
+            s_full[(cz * MAP_PX + y) * MAP_SIZE + cx * MAP_PX + x] = c;
 }
 
 /* ---------------------------------------------------------------- interior */
@@ -96,6 +124,7 @@ static void DrawInterior(S32 level) {
     for (S32 z = 0; z < MAP_CELLS; z++) {
         for (S32 x = 0; x < MAP_CELLS; x++) {
             h[z][x] = ColumnTop(x, z, top);
+            s_cellY[z][x] = h[z][x] > 0 ? h[z][x] * SIZE_BRICK_Y : NO_CELL;
             if (h[z][x] > 0) {
                 if (x < x0) x0 = x;
                 if (x > x1) x1 = x;
@@ -139,7 +168,7 @@ static void DrawInterior(S32 level) {
                 for (S32 i = 0; i < MAP_PX; i++) {
                     const S32 px = side == 0 ? 0 : side == 1 ? MAP_PX - 1 : i;
                     const S32 pz = side == 2 ? 0 : side == 3 ? MAP_PX - 1 : i;
-                    s_map[(z * MAP_PX + pz) * MAP_SIZE + x * MAP_PX + px] = edge;
+                    s_full[(z * MAP_PX + pz) * MAP_SIZE + x * MAP_PX + px] = edge;
                 }
             }
         }
@@ -228,13 +257,14 @@ static void DrawExterior(void) {
             const S32 height = (MapSommetY[i0] + MapSommetY[i0 + 1] + MapSommetY[i0 + 65] + MapSommetY[i0 + 66]) / 4;
             const S32 light = MapIntensity[i0] & 15;
             const S32 depth = MapIntensity[i0] >> 4;
+            s_cellY[dz][dx] = height;
             for (S32 py = 0; py < MAP_PX; py++) {
                 for (S32 px = 0; px < MAP_PX; px++) {
                     /* Which half of the square this pixel is in, as CalculAltitudeObjet. */
                     const S32 x = px * MAP_UNITS_PER_PX + MAP_UNITS_PER_PX / 2;
                     const S32 z = py * MAP_UNITS_PER_PX + MAP_UNITS_PER_PX / 2;
                     const S32 right = poly->Sens == 0 ? (x >= z) : (511 - x <= z);
-                    s_map[(dz * MAP_PX + py) * MAP_SIZE + dx * MAP_PX + px] =
+                    s_full[(dz * MAP_PX + py) * MAP_SIZE + dx * MAP_PX + px] =
                         GroundColour(&poly[right], height, hmin, hmax, light, depth);
                 }
             }
@@ -259,7 +289,7 @@ static void DrawExterior(void) {
         for (S32 v = v0; v <= v1; v++) {
             for (S32 u = u0; u <= u1; u++) {
                 const S32 edge = u == u0 || u == u1 || v == v0 || v == v1;
-                s_map[v * MAP_SIZE + u] = edge ? Rgb(36, 30, 26) : Rgb(112, 98, 84);
+                s_full[v * MAP_SIZE + u] = edge ? Rgb(36, 30, 26) : Rgb(112, 98, 84);
             }
         }
     }
@@ -289,7 +319,7 @@ static void DrawExits(void) {
         if (v1 >= MAP_SIZE) v1 = MAP_SIZE - 1;
         for (S32 v = v0; v <= v1; v++) {
             for (S32 u = u0; u <= u1; u++) {
-                U32 *p = &s_map[v * MAP_SIZE + u];
+                U32 *p = &s_full[v * MAP_SIZE + u];
                 const S32 edge = u == u0 || u == u1 || v == v0 || v == v1;
                 *p = edge ? gold : Mix(*p, gold, 110);
             }
@@ -373,6 +403,106 @@ static void Redraw(S32 level) {
     else
         DrawExterior();
     DrawExits();
+}
+
+/* ---------------------------------------------------------------- seen */
+
+static void SeenLoad(void) {
+    s_seenLoaded = 1;
+    char path[ADELINE_MAX_PATH];
+    GetCfgPath(path, ADELINE_MAX_PATH, SEEN_FILE);
+    FILE *f = fopen(path, "rb");
+    if (f == NULL)
+        return;
+    U8 head[4];
+    if (fread(head, 1, 4, f) == 4 &&
+        ((U32)head[0] | (U32)head[1] << 8 | (U32)head[2] << 16 | (U32)head[3] << 24) == SEEN_MAGIC) {
+        if (fread(s_seen, 1, sizeof(s_seen), f) != sizeof(s_seen))
+            memset(s_seen, 0, sizeof(s_seen));
+    }
+    fclose(f);
+}
+
+static void SeenSave(void) {
+    if (!s_seenDirty)
+        return;
+    s_seenDirty = 0;
+    char path[ADELINE_MAX_PATH];
+    GetCfgPath(path, ADELINE_MAX_PATH, SEEN_FILE);
+    FILE *f = fopen(path, "wb");
+    if (f == NULL)
+        return;
+    const U8 head[4] = {(U8)SEEN_MAGIC, (U8)(SEEN_MAGIC >> 8), (U8)(SEEN_MAGIC >> 16), (U8)(SEEN_MAGIC >> 24)};
+    fwrite(head, 1, 4, f);
+    fwrite(s_seen, 1, sizeof(s_seen), f);
+    fclose(f);
+}
+
+/* The seen bits of this scene, or NULL for a scene number past the table (it
+   is then shown whole). */
+static U8 *SeenOf(S32 cube) { return (cube >= 0 && cube < SEEN_SCENES) ? s_seen[cube] : NULL; }
+
+static inline S32 IsSeen(const U8 *seen, S32 x, S32 z) {
+    if (seen == NULL)
+        return 1;
+    if (x < 0 || z < 0 || x >= MAP_CELLS || z >= MAP_CELLS)
+        return 0;
+    const S32 bit = z * MAP_CELLS + x;
+    return seen[bit >> 3] >> (bit & 7) & 1;
+}
+
+/* Marks the cells whose ground lands on the top screen now, and the hero's
+   own surroundings. Returns how many were new. */
+static S32 SeeView(U8 *seen, const T_OBJET *hero) {
+    if (seen == NULL)
+        return 0;
+    const S32 keep[5] = {X0, Y0, Z0, Xp, Yp};
+    const S32 hx = hero->Obj.X / SIZE_BRICK_XZ, hz = hero->Obj.Z / SIZE_BRICK_XZ;
+    S32 fresh = 0;
+    for (S32 z = 0; z < MAP_CELLS; z++) {
+        for (S32 x = 0; x < MAP_CELLS; x++) {
+            const S32 bit = z * MAP_CELLS + x;
+            if (seen[bit >> 3] >> (bit & 7) & 1)
+                continue;
+            if (s_cellY[z][x] == NO_CELL)
+                continue;
+            S32 in = abs(x - hx) <= 2 && abs(z - hz) <= 2;
+            if (!in && (CubeMode == 0 || (abs(x - hx) <= SEEN_RANGE_OUTDOORS && abs(z - hz) <= SEEN_RANGE_OUTDOORS))) {
+                S32 sx, sy;
+                in = ScreenOf(x * SIZE_BRICK_XZ + SIZE_BRICK_XZ / 2, s_cellY[z][x], z * SIZE_BRICK_XZ + SIZE_BRICK_XZ / 2,
+                              &sx, &sy) &&
+                     sx >= 0 && sy >= 0 && sx < (S32)ModeDesiredX && sy < (S32)ModeDesiredY;
+            }
+            if (in) {
+                seen[bit >> 3] |= (U8)(1 << (bit & 7));
+                fresh++;
+            }
+        }
+    }
+    X0 = keep[0];
+    Y0 = keep[1];
+    Z0 = keep[2];
+    Xp = keep[3];
+    Yp = keep[4];
+    if (fresh)
+        s_seenDirty = 1;
+    return fresh;
+}
+
+/* Publishes the drawn scene with what has not been seen left clear. */
+static void Publish(const U8 *seen) {
+    for (S32 z = 0; z < MAP_CELLS; z++) {
+        for (S32 x = 0; x < MAP_CELLS; x++) {
+            const S32 show = IsSeen(seen, x, z);
+            for (S32 y = 0; y < MAP_PX; y++) {
+                const S32 at = (z * MAP_PX + y) * MAP_SIZE + x * MAP_PX;
+                if (show)
+                    memcpy(s_map + at, s_full + at, sizeof(U32) * MAP_PX);
+                else
+                    memset(s_map + at, 0, sizeof(U32) * MAP_PX);
+            }
+        }
+    }
     DsLink_PublishAsset(DS_ASSET_MAP, s_map, MAP_SIZE, MAP_SIZE);
     s_gen++;
     if (s_gen <= 0)
@@ -408,7 +538,11 @@ S32 DsMap_Update(S32 *st, S32 live) {
         else
             s_offFloorPolls = 0;
     }
+    if (!s_seenLoaded)
+        SeenLoad();
+    U8 *seen = SeenOf(NumCube);
     if (redraw) {
+        SeenSave();
         s_haveKey = 1;
         s_keyMode = CubeMode;
         s_keyIsland = Island;
@@ -417,8 +551,19 @@ S32 DsMap_Update(S32 *st, S32 live) {
         s_keyLevel = level;
         s_offFloorPolls = 0;
         Redraw(level);
-        out[0] = s_gen;
+        SeeView(seen, hero);
+        Publish(seen);
+        s_seenPolls = 0;
+    } else if (++s_seenPolls >= SEEN_POLLS) {
+        s_seenPolls = 0;
+        if (SeeView(seen, hero))
+            Publish(seen);
     }
+    if (++s_savePolls >= SEEN_SAVE_POLLS) {
+        s_savePolls = 0;
+        SeenSave();
+    }
+    out[0] = s_gen;
 
     ReadView(hero);
 
@@ -451,6 +596,8 @@ S32 DsMap_Update(S32 *st, S32 live) {
             continue;
         const S32 x = o->Obj.X, z = o->Obj.Z;
         if (x < 0 || z < 0 || x >= MAP_CELLS * SIZE_BRICK_XZ || z >= MAP_CELLS * SIZE_BRICK_XZ)
+            continue;
+        if (!IsSeen(seen, x / SIZE_BRICK_XZ, z / SIZE_BRICK_XZ))
             continue;
         const S32 kind = (o->Flags & PUSHABLE) ? DS_MAP_PUSHABLE : DS_MAP_ACTOR;
         out[15 + n] = (x >> 3) | ((z >> 3) << 12) | (kind << 24);
