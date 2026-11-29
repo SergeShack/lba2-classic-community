@@ -384,6 +384,12 @@ static void DrawExits(void) {
         const T_ZONE *zn = &ListZone[n];
         if (zn->Type != 0)
             continue;
+        /* Outdoors the island squares are walked across through zones on their
+           edges; those are not ways out to show, only the doors are. */
+        const S32 x0 = zn->X0 < zn->X1 ? zn->X0 : zn->X1, x1 = zn->X0 < zn->X1 ? zn->X1 : zn->X0;
+        const S32 z0 = zn->Z0 < zn->Z1 ? zn->Z0 : zn->Z1, z1 = zn->Z0 < zn->Z1 ? zn->Z1 : zn->Z0;
+        if (CubeMode != 0 && (x0 <= 0 || z0 <= 0 || x1 >= CUBE_UNITS - 1 || z1 >= CUBE_UNITS - 1))
+            continue;
         FillRect((zn->X0 - s_originX) / MAP_UNITS_PER_PX, (zn->Z0 - s_originZ) / MAP_UNITS_PER_PX,
                  (zn->X1 - s_originX) / MAP_UNITS_PER_PX, (zn->Z1 - s_originZ) / MAP_UNITS_PER_PX, gold, gold, 110);
     }
