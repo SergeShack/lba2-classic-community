@@ -113,6 +113,7 @@ lba2.cfg stores user preferences and last-save info. Read at startup, written at
 | RetailFixes | Fix retail bugs: 0 no, 1 yes (default), 2 custom. Console cvar `fix_retail`. See "Retail fixes" below | RetailFix_ReadConfig / RetailFix_WriteConfig | Options → Advanced options |
 | RetailFixFoundObjWalk | A direction held through a found-item popup still moves Twinsen afterwards. 1 (default) on. Console cvar `fix_found_obj_walk`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | console only |
 | RetailFixTerrainSeams | Hairline seams show between the cubes of the outdoor ground. 1 (default) draws the terrain, sea and sky on the 1997 integer path, with no seams and the same on every platform; 0 keeps the float path the rest of the game uses, as lba2cc drew it before. Console cvar `fix_terrain_seams`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | console only |
+| RetailFixNearCamera | Outdoors, the ground and scenery nearest the camera are not drawn. 1 (default) moves the near plane from 3000 to 1000 units from the eye (applied on the next scene), draws the ground up to 256 units from it, keeps a scenery object while any of its box is in front of the plane, and draws the scenery's textures in perspective; 0 is the original: such ground is painted black down to the bottom of the screen and such an object vanishes. Console cvar `fix_near_camera`. Applies only while `RetailFixes` is 2 | RetailFix_ReadConfig / RetailFix_WriteConfig | console only |
 
 ### Retail fixes
 

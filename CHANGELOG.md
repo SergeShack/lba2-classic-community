@@ -24,6 +24,18 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Display & render
 
+- Outdoors, the ground and scenery right in front of the camera are drawn.
+  The original's near plane is 3000 units from the eye: ground inside it is
+  painted black down to the bottom of the screen, a house whose centre is
+  inside it vanishes whole, and polygons with a corner inside it are dropped.
+  Its fixed cameras kept that out of the frame; the Auto camera tilted low,
+  zoomed close or beside a slope showed black triangles and missing walls.
+  The plane is now 1000 units from the eye, the ground is drawn up to 256,
+  and an object stays while any of its box is in front of the plane. The
+  scenery's textures are drawn in perspective, so a wall seen close and at an
+  angle no longer swims as the camera turns (retail fix `fix_near_camera`).
+- The Auto camera finishes a zoom while Twinsen stands still; it moved one
+  step and waited for him to walk.
 - The Auto camera holds its direction when Twinsen turns, and comes back
   behind him as he walks. Turning on the spot, or a boat turning at a dock,
   no longer swings the camera round; in the demo's Otringal harbour it used to

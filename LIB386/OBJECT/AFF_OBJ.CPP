@@ -1496,6 +1496,12 @@ S32 EntityCreation(T_BODY_HEADER *body) {
         U8 type = info >> 24;
         S32 offset = info & 0xFFFFFF;
 
+        /* Obj_TexturePerspective (AFF_OBJ.H): the affine texture kinds, 8 to
+           15, as their perspective-correct ones, four entries per kind in
+           Poly_Jump. The environment-mapped entries are the same in both. */
+        if (Obj_TexturePerspective && type >= 8 * 4 && type < 16 * 4)
+            type = (U8)(type + 8 * 4);
+
         void *poly = (void *)((U8 *)lBody + offset);
         Poly_Jump[type](type, poly);
         // @@Return_Display:
@@ -1816,6 +1822,8 @@ S32 BodyDisplay_AlphaBeta(S32 x, S32 y, S32 z, S32 alpha, S32 beta,
 
     return Return_BodyDisplay(&TabMat[1], TabMat, alpha, 0, 0, obj);
 }
+
+S32 Obj_TexturePerspective = 0;
 
 Poly_Jump_Fn Poly_Jump[] = {
     Triangle_Solid, //  0

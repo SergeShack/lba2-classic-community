@@ -1,4 +1,5 @@
 #include "DEFINES.H"
+#include "../RETAILFIX.H"
 
 #include <SYSTEM/QSORT.H>
 
@@ -308,12 +309,15 @@ void AffichageObjetDecorsZBuf(void) {
 
         // SEB le 12/04/96
         if (!(ptrobj->Body & DEC_INVISIBLE)) {
+            S32 zrBoxMax;
+
             LongWorldRotatePoint(ptrobj->XMin,
                                  ptrobj->YMin,
                                  ptrobj->ZMin);
             zr = CameraZr - Z0;
             if (zr > ClipZFar)
                 continue;
+            zrBoxMax = zr;
 
             LongWorldRotatePoint(ptrobj->XMin,
                                  ptrobj->YMin,
@@ -321,6 +325,8 @@ void AffichageObjetDecorsZBuf(void) {
             zr = CameraZr - Z0;
             if (zr > ClipZFar)
                 continue;
+            if (zr > zrBoxMax)
+                zrBoxMax = zr;
 
             LongWorldRotatePoint(ptrobj->XMax,
                                  ptrobj->YMin,
@@ -328,6 +334,8 @@ void AffichageObjetDecorsZBuf(void) {
             zr = CameraZr - Z0;
             if (zr > ClipZFar)
                 continue;
+            if (zr > zrBoxMax)
+                zrBoxMax = zr;
 
             LongWorldRotatePoint(ptrobj->XMax,
                                  ptrobj->YMin,
@@ -335,19 +343,27 @@ void AffichageObjetDecorsZBuf(void) {
             zr = CameraZr - Z0;
             if (zr > ClipZFar)
                 continue;
+            if (zr > zrBoxMax)
+                zrBoxMax = zr;
 
             // point chaud obj pour calcul profondeur fog
             LongWorldRotatePoint(ptrobj->Xworld,
                                  ptrobj->Yworld,
                                  ptrobj->Zworld);
 
-            if (LongProjectPoint(X0, Y0, Z0)) {
+            /* fix_near_camera: an object whose centre is inside the near plane
+               is still drawn while a corner of its box is in front of it; its
+               polygons with a corner inside are dropped as ever. */
+            if (LongProjectPoint(X0, Y0, Z0)
+                OR(RetailFix_On(RETAIL_FIX_NEAR_CAMERA) AND zrBoxMax > NearClip)) {
                 // Test preclipping a mettre ici
                 //				if( (Xp>VIEW_EXT_X0) AND (Xp<VIEW_EXT_X1)
                 //				AND (Yp>VIEW_EXT_Y0) AND (Yp<VIEW_EXT_Y1) )
                 {
                     // add dans listtri
                     ptrtri->Zrot = CameraZr - Z0;
+                    if (ptrtri->Zrot < NearClip)
+                        ptrtri->Zrot = NearClip; /* fix_near_camera: for the sort and the fog */
                     ptrtri->Num = i;
                     ptrtri->PtrDec = ptrobj;
                     ptrtri++;
@@ -380,6 +396,9 @@ void AffichageObjetDecorsZBuf(void) {
                                      clipzstart,
                                      ptrtri->Zrot - StartZFog));
 
+        /* fix_near_camera: the scenery's textures in perspective, so a wall
+           the Auto camera sees close and at an angle does not swim. */
+        Obj_TexturePerspective = RetailFix_On(RETAIL_FIX_NEAR_CAMERA);
         if (BodyDisplay(ptrobj->Xworld,
                         ptrobj->Yworld,
                         ptrobj->Zworld,
@@ -393,6 +412,8 @@ void AffichageObjetDecorsZBuf(void) {
             }
         }
     }
+
+    Obj_TexturePerspective = 0;
 
     //	Switch_Fillers( FILL_TEXTURES_ON );
 

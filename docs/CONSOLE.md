@@ -110,6 +110,7 @@ Get/set with `varname` (print value) or `varname value` (set).
 | **fix_retail** | int | Fix retail bugs: 0 no (the original's rules), 1 yes, 2 custom (each `fix_` setting decides). The Options → Advanced options row. See [CONFIG.md](CONFIG.md#retail-fixes). |
 | **fix_found_obj_walk** | bool | Retail fix: a direction held through a found-item popup still moves Twinsen afterwards. Setting it switches `fix_retail` to 2. |
 | **fix_terrain_seams** | bool | Retail fix: hairline seams show between the cubes of the outdoor ground. On, the terrain, sea and sky draw on the 1997 integer path. Setting it switches `fix_retail` to 2. |
+| **fix_near_camera** | bool | Retail fix: outdoors, the ground and scenery nearest the camera are not drawn. On, the near plane is 1000 units from the eye instead of 3000 (from the next scene), the ground is drawn up to 256 units from it, scenery stays while any of its box is in front of the plane, and its textures are drawn in perspective. Setting it switches `fix_retail` to 2. |
 
 ## Layout
 

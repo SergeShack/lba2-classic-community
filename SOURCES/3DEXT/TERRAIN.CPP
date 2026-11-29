@@ -541,6 +541,155 @@ if (FillFeuille & 2) {
 }
 
 /*──────────────────────────────────────────────────────────────────────────*/
+/* fix_near_camera: how close to the eye the ground is drawn. The near plane
+ * (CLIP_NEAR, 3000) is the objects' and the whole cells'; the ground in front of
+ * it is clipped nearer, at the first of these depths whose corners all land on
+ * screen coordinates the filler takes (16 bits). A point closer than the near
+ * plane is projected through the same path, pushed out along its own line of
+ * sight to the plane, which leaves its place on the screen where it was. */
+static const S32 TerrainNearDepths[] = {256, 1024};
+
+static S32 ProjectNearVertex(const STRUC_CLIPVERTEX *v) {
+    S32 x = v->V_X0, y = v->V_Y0, z = v->V_Z0;
+
+    if (z <= NearClip) {
+        const S64 to = NearClip + 1;
+
+        x = (S32)(((S64)x * to) / z);
+        y = (S32)(((S64)y * to) / z);
+        z = (S32)to;
+    }
+    return TerrPath->Project(x + *TerrPath->Xr, y + *TerrPath->Yr, *TerrPath->Zr - z);
+}
+
+/* fix_near_camera: one half of a ground cell that reaches closer than the near
+ * plane, clipped and drawn as DrawFeuillePolyZBuf draws a whole one. `src` is
+ * the half's three corners in camera space, in DrawFeuillePolyZBuf's order,
+ * with their light and texture coordinates; `lightSum` is the three corners'
+ * light, for the flat colours, as there. An animated half (water) is drawn
+ * without joining the list of polygons the sea redraws: it is the ground right
+ * under the camera, and still for as long as the camera stays that close. */
+static void DrawNearHalfZBuf(T_HALF_POLY *ptrh, STRUC_CLIPVERTEX src[3], S32 lightSum) {
+    STRUC_CLIPVERTEX dst[8];
+    S32 n = 0, l, color, d;
+
+    for (d = 0; d <= (S32)(sizeof(TerrainNearDepths) / sizeof(TerrainNearDepths[0])); d++) {
+        const S32 depth = (d < (S32)(sizeof(TerrainNearDepths) / sizeof(TerrainNearDepths[0])))
+                              ? TerrainNearDepths[d]
+                              : NearClip + 1;
+
+        n = (S32)ClipperZ(dst, src, 3, depth, 0);
+        if (n < 3)
+            return;
+        for (l = 0; l < n; l++) {
+            if (!ProjectNearVertex(&dst[l]) OR(Xp != (S32)(S16)Xp) OR(Yp != (S32)(S16)Yp))
+                break;
+            Tab_Points[l].Pt_XE = (S16)Xp;
+            Tab_Points[l].Pt_YE = (S16)Yp;
+        }
+        if (l == n)
+            break;
+    }
+    if (l != n)
+        return;
+
+    for (l = 0; l < n; l++) {
+        Tab_Points[l].Pt_Light = dst[l].V_Light;
+        Tab_Points[l].Pt_MapU = dst[l].V_MapU;
+        Tab_Points[l].Pt_MapV = dst[l].V_MapV;
+        Tab_Points[l].Pt_ZO = (U16)GET_ZO(dst[l].V_Z0);
+        Tab_Points[l].Pt_W = INV64(dst[l].V_Z0);
+    }
+
+    if (!TestVuePoly(Tab_Points))
+        return;
+
+    color = (ptrh->Bank << 4) + 11;
+
+    if (ptrh->PolyFlag) {
+        if (ptrh->PolyFlag == 1)
+            color += (lightSum * 21845) >> 24;
+        Fill_Poly(ListTypePolygone[ptrh->PolyFlag], color, n, Tab_Points);
+    }
+
+    if (ptrh->TexFlag) {
+        if (ptrh->TexFlag == 2)
+            color = (lightSum * 21845) >> 24;
+        Fill_Poly((U8)ListTypePTexture[ptrh->TexFlag + (ptrh->PolyFlag << 2)], color, n, Tab_Points);
+    }
+}
+
+/* fix_near_camera: a ground cell with a corner on or behind the near plane,
+ * drawn instead of painted black (FillBlackPolyZBuf) or, when every corner is
+ * there, left out. The corners are rotated again here: the vertex pass keeps
+ * only the projection of the ones in front of the plane. */
+static void DrawNearFeuilleZBuf(S32 xi, S32 zi) {
+    static const S32 cornerX[4] = {0, 0, 1, 1}; /* 0, 1 (+z), 2 (+x +z), 3 (+x) */
+    static const S32 cornerZ[4] = {0, 1, 1, 0};
+    static const S32 cornerIdx[4] = {0, 65, 66, 1};
+    STRUC_CLIPVERTEX c[4];
+    S32 light[4];
+    T_HALF_POLY *ptrh;
+    U8 *inten;
+    S32 k;
+
+    ptrh = &MapPolyGround[zi * (64 * 2) + xi * 2];
+    if (!(ptrh->PolyFlag + ptrh->TexFlag + (ptrh + 1)->PolyFlag + (ptrh + 1)->TexFlag))
+        return;
+
+    inten = &MapIntensity[zi * 65 + xi];
+    for (k = 0; k < 4; k++) {
+        S32 i = (inten[cornerIdx[k]] & 15) * 256 - 255;
+
+        TerrPath->WorldRotate((xi + cornerX[k]) * 512, MapSommetY[zi * 65 + xi + cornerIdx[k]],
+                              (zi + cornerZ[k]) * 512);
+        c[k].V_X0 = X0 - *TerrPath->Xr;
+        c[k].V_Y0 = Y0 - *TerrPath->Yr;
+        c[k].V_Z0 = *TerrPath->Zr - Z0;
+        light[k] = (i < 0) ? 0 : i;
+        c[k].V_Light = (U16)light[k];
+        c[k].V_Dummy = 0;
+    }
+
+    /* The nearest of the ground's fog bands: the cell is at the camera. */
+    SetCLUT((U16)PalLevel);
+
+    /* The two halves in DrawFeuillePolyZBuf's corner order, by the cell's Sens. */
+    {
+        static const S32 order[2][2][3] = {{{0, 1, 2}, {2, 3, 0}}, {{3, 0, 1}, {1, 2, 3}}};
+        const S32 sens = ptrh->Sens ? 1 : 0;
+        S32 h;
+
+        for (h = 0; h < 2; h++, ptrh++) {
+            const S32 *o = order[sens][h];
+            STRUC_CLIPVERTEX src[3];
+
+            if (!(ptrh->PolyFlag + ptrh->TexFlag))
+                continue;
+
+            src[0] = c[o[0]];
+            src[1] = c[o[1]];
+            src[2] = c[o[2]];
+            if (ptrh->TexFlag) {
+                const T_HALF_TEX *ptrt = &ListTexDef[ptrh->IndexTex];
+
+                src[0].V_MapU = ptrt->Tx0;
+                src[0].V_MapV = ptrt->Ty0;
+                src[1].V_MapU = ptrt->Tx1;
+                src[1].V_MapV = ptrt->Ty1;
+                src[2].V_MapU = ptrt->Tx2;
+                src[2].V_MapV = ptrt->Ty2;
+            } else {
+                src[0].V_MapU = src[0].V_MapV = 0;
+                src[1].V_MapU = src[1].V_MapV = 0;
+                src[2].V_MapU = src[2].V_MapV = 0;
+            }
+            DrawNearHalfZBuf(ptrh, src, light[o[0]] + light[o[1]] + light[o[2]]);
+        }
+    }
+}
+
+/*──────────────────────────────────────────────────────────────────────────*/
 static inline void FillBlackPolyZBuf(S32 xi, S32 zi, T_SOMMET_ROT *ptrs, U8 *ptra) {
     T_HALF_POLY *ptrh;
     //	S32 		f0, f1, f2, f3 	;
@@ -851,6 +1000,11 @@ void AffichageTerrainZBuf(void) {
 
             // cone clipping
 
+            /* Every corner's depth, for fix_near_camera's test of a cell
+               closer than the near plane; read only for the visible ones
+               otherwise. */
+            ptrs->Zrot = zr;
+
             if (zr <= NearClip) {
                 *ptra = 32;
             } else if ((zr < ClipZFar)
@@ -893,6 +1047,8 @@ void AffichageTerrainZBuf(void) {
     ptra = &SommetAffichable[0][0];
     ptrs = &SommetRot[0][0];
 
+    const S32 nearFixed = RetailFix_On(RETAIL_FIX_NEAR_CAMERA);
+
     Perftrace_PhaseBegin(PERFTRACE_PHASE_EXT_POLYS);
     for (S32 z = 0; z < NB_COTE; z++) {
         for (S32 x = 0; x < NB_COTE; x++) {
@@ -902,13 +1058,22 @@ void AffichageTerrainZBuf(void) {
 
             switch (mask & 0xFF) {
             case 32:
+                /* Closer than the near plane at every corner: the original
+                   leaves it out, which the ground behind the eye needs. One in
+                   front of the eye is drawn, clipped. */
+                if (nearFixed AND(ptrs[0].Zrot > TerrainNearDepths[0] OR ptrs[1].Zrot > TerrainNearDepths[0] OR
+                                  ptrs[65].Zrot > TerrainNearDepths[0] OR ptrs[66].Zrot > TerrainNearDepths[0]))
+                    DrawNearFeuilleZBuf(x, z);
                 break;
             case 16:
                 DrawFeuillePolyZBuf(x, z, ptrs);
                 break;
             case 0:
                 if (mask) {
-                    FillBlackPolyZBuf(x, z, ptrs, ptra);
+                    if (nearFixed)
+                        DrawNearFeuilleZBuf(x, z);
+                    else
+                        FillBlackPolyZBuf(x, z, ptrs, ptra);
                 }
                 break;
             }

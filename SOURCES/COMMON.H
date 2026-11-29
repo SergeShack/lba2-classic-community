@@ -40,6 +40,7 @@
 #define BIG_FILE_ORD	(1024L+RECOVER_AREA)	// Big .ORD
 
 #define	CLIP_NEAR	3000
+#define	FIXED_CLIP_NEAR	1000	/* fix_near_camera's plane (EXTFUNC.CPP) */
 
 /*---------------- pour BoxUpdate() .... ----------------------*/
 //

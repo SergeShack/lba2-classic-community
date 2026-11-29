@@ -4,7 +4,7 @@
 /* See RETAILFIX.H. */
 
 S32 RetailFixes = RETAIL_FIXES_YES;
-static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1};
+static S32 RetailFixOn[RETAIL_FIX_COUNT] = {1, 1, 1};
 
 static void RetailFix_FixChanged(S32 value);
 
@@ -31,6 +31,21 @@ static const T_SETTING RetailFixSettings[] = {
     {"RetailFixTerrainSeams", NULL, "fix_terrain_seams", &RetailFixOn[RETAIL_FIX_TERRAIN_SEAMS], SETTING_TRUTHY,
      1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
      "Retail fix: hairline seams show between the cubes of the outdoor ground", SETTING_RECORDED,
+     SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
+    /* Outdoors the near plane is 3000 units from the eye (CLIP_NEAR). A ground
+       cell that reaches inside it is painted black down to the bottom of the
+       screen (TERRAIN.CPP, FillBlackPolyZBuf) or left out, a scenery object
+       whose centre is inside it is left out whole, and an object's polygons
+       with a corner inside it are dropped (DECORS.CPP, ProjectList3DF). The
+       original's fixed cameras kept all of that out of the frame; the Auto
+       camera tilted low, zoomed close or beside a slope shows it. On, the
+       plane is at FIXED_CLIP_NEAR, the ground is drawn up to 256 units from
+       the eye, an object is kept while any of its box is in front of the
+       plane, and the scenery's textures are drawn in perspective (a wall seen
+       close and at an angle swims under the original's affine ones). Recorded, like the seams: rain splashes test the depths drawn. */
+    {"RetailFixNearCamera", NULL, "fix_near_camera", &RetailFixOn[RETAIL_FIX_NEAR_CAMERA], SETTING_TRUTHY,
+     1, 0, 1, NULL, NULL, RetailFix_FixChanged, NULL,
+     "Retail fix: outdoors, the ground and scenery nearest the camera are not drawn (the ground painted black)", SETTING_RECORDED,
      SETTING_BEFORE(0), SETTING_ABSENT_BEFORE},
     {"RetailFixes", NULL, "fix_retail", &RetailFixes, SETTING_OR_DEFAULT, RETAIL_FIXES_YES, RETAIL_FIXES_NO,
      RETAIL_FIXES_CUSTOM, NULL, NULL, NULL, NULL,

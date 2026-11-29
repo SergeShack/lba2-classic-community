@@ -146,6 +146,12 @@ extern Func_TransNumPtr *TransFctBody; // Pointer to a conversion fct that conve
 
 // -----------------------------------------------------------------------------
 extern S32 ObjectDisplay(T_OBJ_3D *obj);
+/* lba2cc: while set, a polygon the body gives an affine texture is drawn with
+   the perspective-correct one of the same kind instead (types 8-15 as 16-23).
+   Affine is what the 1997 game drew; a wall seen close and at an angle swims
+   under it as the camera turns. Off by default. */
+extern S32 Obj_TexturePerspective;
+
 extern S32 BodyDisplay(S32 x, S32 y, S32 z, S32 alpha, S32 beta, S32 gamma,
                        void *obj);
 extern S32 BodyDisplay_AlphaBeta(S32 x, S32 y, S32 z, S32 alpha, S32 beta,

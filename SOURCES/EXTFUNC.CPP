@@ -23,6 +23,7 @@
 #include "JOYSTICK.H"
 #include "BOOT_EXIT.H"
 #include "MOUSE_CAPTURE.H"
+#include "RETAILFIX.H"
 
 extern S32 Nxw, Nyw, Nzw;
 extern S32 SaveNxw, SaveNzw;
@@ -113,6 +114,10 @@ void Init3DExtView(void) {
     S32 nearClip = CLIP_NEAR;
     if (ModeDesiredY > 480)
         nearClip = CLIP_NEAR * 480 / (S32)ModeDesiredY;
+    /* fix_near_camera (RETAILFIX.CPP): the plane nearer still, so the scenery
+       and the ground a close or low camera looks at are drawn. */
+    if (RetailFix_On(RETAIL_FIX_NEAR_CAMERA) AND nearClip > FIXED_CLIP_NEAR)
+        nearClip = FIXED_CLIP_NEAR;
     SetProjection((S32)(ModeDesiredX / 2), (S32)(ModeDesiredY / 2),
                   nearClip, ChampX, ChampZ);
     FollowCamApplyShownView();
