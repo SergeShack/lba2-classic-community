@@ -18,7 +18,7 @@ val repoRoot = rootProject.projectDir.parentFile
 // The LBA2-DS release version: the one place to bump per release. The APK's
 // name, the release tag (vX.Y.Z) and the version shown on the bottom screen
 // all come from it; the engine keeps its own in /VERSION.
-val releaseVersion = "1.0.0"
+val releaseVersion = "1.1.0"
 
 // major * 10000 + minor * 100 + patch, so each release has a higher code.
 val derivedVersionCode = run {
