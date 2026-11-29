@@ -1050,6 +1050,36 @@ S32 Filler_DitherTableZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
         Fill_CurZBufMin += Fill_ZBuf_LeftSlope;
     }
 
+    /* Read once per pixel by the loops below. As globals they were loaded again
+       for every pixel, since each store into Log or the Z-buffer may alias them
+       as far as the compiler knows; nothing in the loops writes them. */
+    U16 *const zbPatch = POLYGOUR_PtrZBufferPatch;
+    U16 *const zb1 = POLYGOUR_PtrZBuffer1;
+    U16 *const zb2 = POLYGOUR_PtrZBuffer2;
+    U16 *const zb3 = POLYGOUR_PtrZBuffer3;
+    U16 *const zb4 = POLYGOUR_PtrZBuffer4;
+    U16 *const zb5 = POLYGOUR_PtrZBuffer5;
+    U16 *const zb_1 = POLYGOUR_PtrZBuffer_1;
+    U16 *const zb1_1 = POLYGOUR_PtrZBuffer1_1;
+    U16 *const zb2_1 = POLYGOUR_PtrZBuffer2_1;
+    U16 *const zb3_1 = POLYGOUR_PtrZBuffer3_1;
+    U8 *const log0 = POLYGOUR_PtrLog;
+    U8 *const log2 = POLYGOUR_PtrLog2;
+    U8 *const log4 = POLYGOUR_PtrLog4;
+    U8 *const log_1 = POLYGOUR_PtrLog_1;
+    U8 *const log2_1 = POLYGOUR_PtrLog2_1;
+    const U8 *const col0 = POLYGOUR_PtrColor;
+    const U8 *const col1 = POLYGOUR_PtrColor1;
+    const U8 *const col2 = POLYGOUR_PtrColor2;
+    const U8 *const col3 = POLYGOUR_PtrColor3;
+    const U8 *const col4 = POLYGOUR_PtrColor4;
+    const U32 addGour = POLYGOUR_AddGour, addGour1 = POLYGOUR_AddGour1;
+    const U32 addGour2 = POLYGOUR_AddGour2, addGour3 = POLYGOUR_AddGour3;
+    const U32 decZ = POLYGOUR_DecZBuf, decZ1 = POLYGOUR_DecZBuf1;
+    const U32 decZ2 = POLYGOUR_DecZBuf2, decZ3 = POLYGOUR_DecZBuf3;
+    const U32 intZ = POLYGOUR_IntZBuf, intZ1 = POLYGOUR_IntZBuf1;
+    const U32 intZ2 = POLYGOUR_IntZBuf2, intZ3 = POLYGOUR_IntZBuf3;
+
     while (1) {
         // @@EnterLoop:
         U8 *screen = curOffLine + (fillCurXMin >> 16);
@@ -1075,33 +1105,33 @@ S32 Filler_DitherTableZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
                     color = (color & 0xFFFFFF00) | ROL8(color & 0xFF, pixelCount & 0xFF);
                     do {
                         // @@Each_X:
-                        if ((curZBufMinInt & 0xFFFF) <= POLYGOUR_PtrZBufferPatch[offset]) {
-                            POLYGOUR_PtrZBuffer1[offset] = curZBufMinInt & 0xFFFF;
-                            color = (color & 0xFFFF00FF) | (POLYGOUR_PtrColor[colorIndex] << 8);
-                            POLYGOUR_PtrLog[offset] = (color >> 8) & 0xFF;
+                        if ((curZBufMinInt & 0xFFFF) <= zbPatch[offset]) {
+                            zb1[offset] = curZBufMinInt & 0xFFFF;
+                            color = (color & 0xFFFF00FF) | (col0[colorIndex] << 8);
+                            log0[offset] = (color >> 8) & 0xFF;
                         }
 
-                        gouraud += POLYGOUR_AddGour;
+                        gouraud += addGour;
                         color = (color & 0xFF) + gouraud;
 
-                        U8 carry = ((U64)curZBufMinDec + (U64)POLYGOUR_DecZBuf) > 0xFFFFFFFF;
-                        curZBufMinDec += POLYGOUR_DecZBuf;
-                        curZBufMinInt += POLYGOUR_IntZBuf + carry;
+                        U8 carry = ((U64)curZBufMinDec + (U64)decZ) > 0xFFFFFFFF;
+                        curZBufMinDec += decZ;
+                        curZBufMinInt += intZ + carry;
 
                         colorIndex = color & 0xFF00;
 
-                        if ((curZBufMinInt & 0xFFFF) <= POLYGOUR_PtrZBuffer_1[offset]) {
-                            POLYGOUR_PtrZBuffer1_1[offset] = curZBufMinInt & 0xFFFF;
-                            color = (color & 0xFFFF00FF) | (POLYGOUR_PtrColor1[colorIndex] << 8);
-                            POLYGOUR_PtrLog_1[offset] = (color >> 8) & 0xFF;
+                        if ((curZBufMinInt & 0xFFFF) <= zb_1[offset]) {
+                            zb1_1[offset] = curZBufMinInt & 0xFFFF;
+                            color = (color & 0xFFFF00FF) | (col1[colorIndex] << 8);
+                            log_1[offset] = (color >> 8) & 0xFF;
                         }
 
-                        gouraud += POLYGOUR_AddGour1;
+                        gouraud += addGour1;
                         color = (color & 0xFF) + gouraud;
 
-                        carry = ((U64)curZBufMinDec + (U64)POLYGOUR_DecZBuf1) > 0xFFFFFFFF;
-                        curZBufMinDec += POLYGOUR_DecZBuf1;
-                        curZBufMinInt += POLYGOUR_IntZBuf1 + carry;
+                        carry = ((U64)curZBufMinDec + (U64)decZ1) > 0xFFFFFFFF;
+                        curZBufMinDec += decZ1;
+                        curZBufMinInt += intZ1 + carry;
 
                         colorIndex = color & 0xFF00;
 
@@ -1111,42 +1141,42 @@ S32 Filler_DitherTableZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
                     } while (pixelCount);
                 }
                 // @@Add_One:
-                if ((curZBufMinInt & 0xFFFF) <= POLYGOUR_PtrZBuffer4[offset]) {
-                    POLYGOUR_PtrZBuffer5[offset] = curZBufMinInt & 0xFFFF;
-                    color = (color & 0xFFFF00FF) | (POLYGOUR_PtrColor4[colorIndex] << 8);
-                    POLYGOUR_PtrLog4[offset] = (color >> 8) & 0xFF;
+                if ((curZBufMinInt & 0xFFFF) <= zb4[offset]) {
+                    zb5[offset] = curZBufMinInt & 0xFFFF;
+                    color = (color & 0xFFFF00FF) | (col4[colorIndex] << 8);
+                    log4[offset] = (color >> 8) & 0xFF;
                 }
             } else {
                 // @@Pas_Add1:
                 for (; pixelCount != 0; --pixelCount) {
                     // @@Each_X2:
-                    if ((curZBufMinInt & 0xFFFF) <= POLYGOUR_PtrZBuffer2[offset]) {
-                        POLYGOUR_PtrZBuffer3[offset] = curZBufMinInt & 0xFFFF;
-                        color = (color & 0xFFFF00FF) | (POLYGOUR_PtrColor2[colorIndex] << 8);
-                        POLYGOUR_PtrLog2[offset] = (color >> 8) & 0xFF;
+                    if ((curZBufMinInt & 0xFFFF) <= zb2[offset]) {
+                        zb3[offset] = curZBufMinInt & 0xFFFF;
+                        color = (color & 0xFFFF00FF) | (col2[colorIndex] << 8);
+                        log2[offset] = (color >> 8) & 0xFF;
                     }
 
-                    gouraud += POLYGOUR_AddGour2;
+                    gouraud += addGour2;
                     color = (color & 0xFF) + gouraud;
 
-                    U8 carry = ((U64)curZBufMinDec + (U64)POLYGOUR_DecZBuf2) > 0xFFFFFFFF;
-                    curZBufMinDec += POLYGOUR_DecZBuf2;
-                    curZBufMinInt += POLYGOUR_IntZBuf2 + carry;
+                    U8 carry = ((U64)curZBufMinDec + (U64)decZ2) > 0xFFFFFFFF;
+                    curZBufMinDec += decZ2;
+                    curZBufMinInt += intZ2 + carry;
 
                     colorIndex = color & 0xFF00;
 
-                    if ((curZBufMinInt & 0xFFFF) <= POLYGOUR_PtrZBuffer2_1[offset]) {
-                        POLYGOUR_PtrZBuffer3_1[offset] = curZBufMinInt & 0xFFFF;
-                        color = (color & 0xFFFF00FF) | (POLYGOUR_PtrColor3[colorIndex] << 8);
-                        POLYGOUR_PtrLog2_1[offset] = (color >> 8) & 0xFF;
+                    if ((curZBufMinInt & 0xFFFF) <= zb2_1[offset]) {
+                        zb3_1[offset] = curZBufMinInt & 0xFFFF;
+                        color = (color & 0xFFFF00FF) | (col3[colorIndex] << 8);
+                        log2_1[offset] = (color >> 8) & 0xFF;
                     }
 
-                    gouraud += POLYGOUR_AddGour3;
+                    gouraud += addGour3;
                     color = (color & 0xFF) + gouraud;
 
-                    carry = ((U64)curZBufMinDec + (U64)POLYGOUR_DecZBuf3) > 0xFFFFFFFF;
-                    curZBufMinDec += POLYGOUR_DecZBuf3;
-                    curZBufMinInt += POLYGOUR_IntZBuf3 + carry;
+                    carry = ((U64)curZBufMinDec + (U64)decZ3) > 0xFFFFFFFF;
+                    curZBufMinDec += decZ3;
+                    curZBufMinInt += intZ3 + carry;
 
                     colorIndex = color & 0xFF00;
 
