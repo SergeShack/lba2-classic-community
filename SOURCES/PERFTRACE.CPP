@@ -120,7 +120,8 @@ int Perftrace_SetLogPath(const char *path) {
         return -1;
     perftrace_register_atexit();
     fprintf(s_log, "# perftrace log: cube tag frame_us scene_us present_us presents"
-                   " ext_cls_us ext_horizon_us ext_terrain_us ext_skysea_us ext_copy_us\n");
+                   " ext_cls_us ext_horizon_us ext_terrain_us ext_skysea_us ext_copy_us"
+                   " ext_decors_us ext_verts_us ext_polys_us ext_sea_us\n");
     return 0;
 }
 
@@ -141,14 +142,18 @@ void Perftrace_FrameEnd(void) {
         out->scene_tag = 0;
 
     if (s_log) {
-        fprintf(s_log, "%ld %s %lu %lu %lu %lu %lu %lu %lu %lu %lu\n", (long)NumCube, tag_name(out->scene_tag),
+        fprintf(s_log, "%ld %s %lu %lu %lu %lu %lu %lu %lu %lu %lu %lu %lu %lu %lu\n", (long)NumCube, tag_name(out->scene_tag),
                 (unsigned long)out->frame_us, (unsigned long)out->phase_us[PERFTRACE_PHASE_SCENE],
                 (unsigned long)out->phase_us[PERFTRACE_PHASE_PRESENT], (unsigned long)s_presents,
                 (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_CLS],
                 (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_HORIZON],
                 (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_TERRAIN],
                 (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_SKYSEA],
-                (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_COPY]);
+                (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_COPY],
+                (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_DECORS],
+                (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_VERTS],
+                (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_POLYS],
+                (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_SEA]);
     }
 
     s_ring_head = (s_ring_head + 1) % PERFTRACE_RING_SIZE;

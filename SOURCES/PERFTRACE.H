@@ -22,7 +22,13 @@ enum {
     PERFTRACE_PHASE_EXT_TERRAIN = 4, /* AffichageTerrainZBuf: ground and decors */
     PERFTRACE_PHASE_EXT_SKYSEA = 5,  /* DrawSkySeaZBuf */
     PERFTRACE_PHASE_EXT_COPY = 6,    /* the background copied to Screen */
-    PERFTRACE_PHASE_COUNT = 7
+    /* Inside AffichageTerrainZBuf, summed over the cube and its neighbours
+       (so inside both EXT_TERRAIN and EXT_HORIZON). */
+    PERFTRACE_PHASE_EXT_DECORS = 7, /* AffichageObjetDecorsZBuf */
+    PERFTRACE_PHASE_EXT_VERTS = 8,  /* rotating and projecting the 65x65 ground vertices */
+    PERFTRACE_PHASE_EXT_POLYS = 9,  /* drawing the ground polygons */
+    PERFTRACE_PHASE_EXT_SEA = 10,   /* DrawOneSea */
+    PERFTRACE_PHASE_COUNT = 11
 };
 
 void Perftrace_Init(void);

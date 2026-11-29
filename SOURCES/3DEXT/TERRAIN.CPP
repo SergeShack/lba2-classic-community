@@ -1,6 +1,7 @@
 #include "DEFINES.H"
 #include "../PERSO.H"
 #include "../RETAILFIX.H"
+#include "../PERFTRACE.H" /* the ground's steps */
 
 #include <SVGA/SCREEN.H>
 
@@ -829,7 +830,9 @@ void AffichageTerrainZBuf(void) {
     T_SOMMET_ROT *ptrs;
 
     // affichage des objets du decors
+    Perftrace_PhaseBegin(PERFTRACE_PHASE_EXT_DECORS);
     AffichageObjetDecorsZBuf();
+    Perftrace_PhaseEnd(PERFTRACE_PHASE_EXT_DECORS);
 
     // calcul les coordonnées 2D de chaque points
     PickTerrainPath();
@@ -837,6 +840,7 @@ void AffichageTerrainZBuf(void) {
     ptrm = MapSommetY;
     ptrs = &SommetRot[0][0];
 
+    Perftrace_PhaseBegin(PERFTRACE_PHASE_EXT_VERTS);
     for (S32 z = 0; z <= NB_COTE * 512; z += 512) {
         for (S32 x = 0; x <= NB_COTE * 512; x += 512) {
             S32 zr;
@@ -881,12 +885,15 @@ void AffichageTerrainZBuf(void) {
         }
     }
 
+    Perftrace_PhaseEnd(PERFTRACE_PHASE_EXT_VERTS);
+
     PtrMap = GroundTexture;
     RepMask = 0xFFFF;
 
     ptra = &SommetAffichable[0][0];
     ptrs = &SommetRot[0][0];
 
+    Perftrace_PhaseBegin(PERFTRACE_PHASE_EXT_POLYS);
     for (S32 z = 0; z < NB_COTE; z++) {
         for (S32 x = 0; x < NB_COTE; x++) {
             S32 mask;
@@ -914,7 +921,11 @@ void AffichageTerrainZBuf(void) {
         ptrs++;
     }
 
+    Perftrace_PhaseEnd(PERFTRACE_PHASE_EXT_POLYS);
+
+    Perftrace_PhaseBegin(PERFTRACE_PHASE_EXT_SEA);
     DrawOneSea(Y_SEA);
+    Perftrace_PhaseEnd(PERFTRACE_PHASE_EXT_SEA);
 
 #ifdef LBA_EDITOR
     if (FlagInfos & INFO_DECORS) {
