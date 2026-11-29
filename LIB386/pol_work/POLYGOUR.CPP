@@ -1052,33 +1052,25 @@ S32 Filler_DitherTableZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
 
     /* Read once per pixel by the loops below. As globals they were loaded again
        for every pixel, since each store into Log or the Z-buffer may alias them
-       as far as the compiler knows; nothing in the loops writes them. */
-    U16 *const zbPatch = POLYGOUR_PtrZBufferPatch;
-    U16 *const zb1 = POLYGOUR_PtrZBuffer1;
-    U16 *const zb2 = POLYGOUR_PtrZBuffer2;
-    U16 *const zb3 = POLYGOUR_PtrZBuffer3;
-    U16 *const zb4 = POLYGOUR_PtrZBuffer4;
-    U16 *const zb5 = POLYGOUR_PtrZBuffer5;
-    U16 *const zb_1 = POLYGOUR_PtrZBuffer_1;
-    U16 *const zb1_1 = POLYGOUR_PtrZBuffer1_1;
-    U16 *const zb2_1 = POLYGOUR_PtrZBuffer2_1;
-    U16 *const zb3_1 = POLYGOUR_PtrZBuffer3_1;
+       as far as the compiler knows; nothing in the loops writes them.
+       The ASM kept one copy of each per patched instruction, so the C has five
+       Z-buffer pointers, five Log pointers, five colour tables and four of each
+       slope. This filler's own patch step above sets every copy of a value from
+       the same source, and a call that skips that step continues the same
+       polygon, so the copies are equal here: one of each, offset where the ASM
+       addressed the next pixel, keeps the loops in registers. */
+    U16 *const zb = POLYGOUR_PtrZBufferPatch;
+    U16 *const zb1 = zb, *const zb2 = zb, *const zb3 = zb, *const zb4 = zb, *const zb5 = zb;
+    U16 *const zb_1 = zb + 1, *const zb1_1 = zb + 1, *const zb2_1 = zb + 1, *const zb3_1 = zb + 1;
+    U16 *const zbPatch = zb;
     U8 *const log0 = POLYGOUR_PtrLog;
-    U8 *const log2 = POLYGOUR_PtrLog2;
-    U8 *const log4 = POLYGOUR_PtrLog4;
-    U8 *const log_1 = POLYGOUR_PtrLog_1;
-    U8 *const log2_1 = POLYGOUR_PtrLog2_1;
+    U8 *const log2 = log0, *const log4 = log0;
+    U8 *const log_1 = log0 + 1, *const log2_1 = log0 + 1;
     const U8 *const col0 = POLYGOUR_PtrColor;
-    const U8 *const col1 = POLYGOUR_PtrColor1;
-    const U8 *const col2 = POLYGOUR_PtrColor2;
-    const U8 *const col3 = POLYGOUR_PtrColor3;
-    const U8 *const col4 = POLYGOUR_PtrColor4;
-    const U32 addGour = POLYGOUR_AddGour, addGour1 = POLYGOUR_AddGour1;
-    const U32 addGour2 = POLYGOUR_AddGour2, addGour3 = POLYGOUR_AddGour3;
-    const U32 decZ = POLYGOUR_DecZBuf, decZ1 = POLYGOUR_DecZBuf1;
-    const U32 decZ2 = POLYGOUR_DecZBuf2, decZ3 = POLYGOUR_DecZBuf3;
-    const U32 intZ = POLYGOUR_IntZBuf, intZ1 = POLYGOUR_IntZBuf1;
-    const U32 intZ2 = POLYGOUR_IntZBuf2, intZ3 = POLYGOUR_IntZBuf3;
+    const U8 *const col1 = col0, *const col2 = col0, *const col3 = col0, *const col4 = col0;
+    const U32 addGour = POLYGOUR_AddGour, addGour1 = addGour, addGour2 = addGour, addGour3 = addGour;
+    const U32 decZ = POLYGOUR_DecZBuf, decZ1 = decZ, decZ2 = decZ, decZ3 = decZ;
+    const U32 intZ = POLYGOUR_IntZBuf, intZ1 = intZ, intZ2 = intZ, intZ3 = intZ;
 
     while (1) {
         // @@EnterLoop:
