@@ -20,13 +20,13 @@ These work outdoors with the Auto camera on.
 | --- | --- | --- | --- |
 | Orbit round Twinsen | `[` / `]` | drag with the right button | right stick left / right |
 | Tilt up and down | numpad `+` / `-`, or Page Up / Page Down | drag with the right button | right stick up / down |
-| Zoom in / out | numpad `/` / `*` | wheel | none |
+| Zoom in / out | numpad `/` / `*` | wheel | L2 / R2 in LBA2-DS: one resting distance in / out |
 | Put the camera behind Twinsen | Enter | middle button | B |
 | Quarter turn | Backspace | none | none |
 
 Tilt and the quarter turn can be rebound in Options → Keyboard; the orbit and zoom keys are fixed. Mouse and stick sensitivity, inversion and the dead zone are in [CONTROLLER.md](CONTROLLER.md).
 
-The zoom is not saved: it starts at the middle distance in every session, and Enter puts it back there.
+The zoom rests at one of three distances: a close view, the original game's near view, or a further one halfway to the original far view. `cam_zoom` chooses which, and in LBA2-DS L2 and R2 step between them and the choice is kept. A zoom you set with the keys or the wheel is not saved: Enter puts the camera back at the resting distance.
 
 ## What the Auto camera does
 
@@ -49,6 +49,7 @@ When a default changes, an `lba2.cfg` written by an earlier version moves to it 
 | Console | `lba2.cfg` key | Default | What it does | Off gives |
 | --- | --- | --- | --- | --- |
 | `cam_follow` | `FollowCamera` | 0 | The Auto camera itself | the classic camera |
+| `cam_zoom` | `FollowCamZoom` | 2 (1 in LBA2-DS) | Resting distance: 0 close, 1 the original near view, 2 further out; L2 / R2 step in LBA2-DS | 2: halfway to the original far view, where it rested before |
 | `cam_hold_angle` | `FollowCamHoldAngle` | 0 | 1: keeps the angle you orbit to until you press Enter | comes back behind Twinsen as he walks |
 | `cam_ease_ms` | `FollowCamEaseMs` | 300 | How quickly the camera comes round behind Twinsen, in milliseconds (600 is the earlier pace) | 0: the earlier per-frame follow, which can stop up to a degree short |
 | `cam_target_ms` | `FollowCamTargetMs` | 300 | How far the view trails Twinsen, in milliseconds | 0: the view pinned to him |

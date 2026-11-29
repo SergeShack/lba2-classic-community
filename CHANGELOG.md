@@ -16,6 +16,11 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `lba2.cfg` written by LBA2-DS 1.0 that still holds them at the old default
   (Classic) is switched once on the first boot (`FollowCamDefaults: 2`);
   either can be set back under Options → Advanced options → Camera.
+- **L2** and **R2** step the Auto camera in and out between three resting
+  distances: a close view, the original game's near view and the further one
+  it used before (`FollowCamZoom` 0, 1, 2, console `cam_zoom`). The near view
+  is the new default; the further one showed the underside of the sky more
+  often.
 
 ### Display & render
 

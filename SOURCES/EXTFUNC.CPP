@@ -2423,6 +2423,23 @@ S32 GereExtKeys(U32 key)
             flag = 1;
         }
 
+#if defined(LBA2_GAMEPAD_DS_LAYOUT)
+        /* L2 one resting distance in, R2 one out, on the press. The layout
+           leaves both triggers free; L3 and R3 are dodge. */
+        {
+            static S32 s_zoomInHeld = 0, s_zoomOutHeld = 0;
+            const S32 inDown = CheckKey(K_GAMEPAD_LTRIGGER) ? 1 : 0;
+            const S32 outDown = CheckKey(K_GAMEPAD_RTRIGGER) ? 1 : 0;
+            if ((inDown AND !s_zoomInHeld) OR(outDown AND !s_zoomOutHeld)) {
+                FollowCamStepZoom((inDown AND !s_zoomInHeld) ? -1 : 1);
+                FirstTime = AFF_ALL_FLIP;
+                flag = 1;
+            }
+            s_zoomInHeld = inDown;
+            s_zoomOutHeld = outDown;
+        }
+#endif
+
         /* --- Manual camera: mouse drag orbit, elevation, wheel zoom, recenter --- */
         ManualCameraOrbitPrev = ManualCameraOrbitActive;
         ManualCameraOrbitActive = FALSE;

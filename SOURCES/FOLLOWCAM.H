@@ -287,6 +287,10 @@ extern S32 FollowCamShotBlendMs;          /* blend into and out of a scripted sh
 /* Live state other TUs read or write. The rest of the smoothing state is
  * private to FOLLOWCAM.CPP. */
 extern S32 FollowCamBaseDist;      /* player's chosen zoom distance (0 = uninitialised) */
+extern S32 FollowCamZoom;          /* resting distance, FOLLOW_CAM_ZOOM_* (config key FollowCamZoom) */
+/* Step the Auto camera to its next resting distance in (dir < 0) or out
+   (dir > 0): L2 and R2 on LBA2-DS. */
+void FollowCamStepZoom(S32 dir);
 extern S32 FollowCamReengageDelay; /* frames before auto-center resumes after manual pan */
 extern S32 FollowCamManualHold;    /* frames the pitch/distance auto-assist yields after a manual nudge */
 

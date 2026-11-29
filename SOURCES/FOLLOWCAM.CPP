@@ -23,6 +23,7 @@
  * FOLLOWCAM_CFG.H. Declared in FOLLOWCAM.H. */
 S32 FollowCamera = FOLLOW_CAM_DEFAULT;
 S32 FollowCamInterior = FOLLOW_CAM_INTERIOR_DEFAULT;
+S32 FollowCamZoom = FOLLOW_CAM_ZOOM_DEFAULT;
 S32 FollowCamReengageFrames = FOLLOW_CAM_REENGAGE_FRAMES_DEFAULT;
 S32 FollowCamDriftDivisor = FOLLOW_CAM_DRIFT_DIVISOR_DEFAULT;
 S32 FollowCamSceneCarry = FOLLOW_CAM_SCENE_CARRY_DEFAULT;
@@ -1319,6 +1320,28 @@ S32 FollowCamCarryIntoScene(void) {
 /* The two entry points below are the assignments the main loop used to make
  * into this file's statics, named for the moments that need them. */
 
+void FollowCamStepZoom(S32 dir) {
+    /* One resting distance closer (dir < 0) or further (dir > 0). From a
+       distance the player zoomed to by hand, the step is from the resting one
+       on that side of it. The arm eases there at FOLLOW_CAM_SPRING_RECOVER per
+       frame, as after any zoom. */
+    S32 level;
+
+    if (dir < 0) {
+        /* The furthest resting distance inside the arm, or the closest one. */
+        level = FOLLOW_CAM_ZOOM_FAR;
+        while (level > FOLLOW_CAM_ZOOM_CLOSE AND FOLLOW_CAM_ZOOM_DIST(level) >= FollowCamBaseDist)
+            level--;
+    } else {
+        /* The closest resting distance beyond the arm, or the furthest one. */
+        level = FOLLOW_CAM_ZOOM_CLOSE;
+        while (level < FOLLOW_CAM_ZOOM_FAR AND FOLLOW_CAM_ZOOM_DIST(level) <= FollowCamBaseDist)
+            level++;
+    }
+    FollowCamZoom = level;
+    FollowCamBaseDist = FOLLOW_CAM_INITIAL_DIST;
+}
+
 void FollowCamResetToView(void) {
     FollowCamBaseDist = FOLLOW_CAM_INITIAL_DIST;
     FollowCamEffectiveDist = FollowCamBaseDist;
@@ -2116,6 +2139,10 @@ static const T_SETTING FollowCamSettings[] = {
     /* The interior half (SIN). Unlike the exterior switch below it has a key here: nothing reads it
        at boot, so this row is how it reaches lba2.cfg. Off by default (on in LBA2-DS), and off is the
        classic margin camera. Recorded: it moves Start*Cube, which saves carry. */
+    {"FollowCamZoom", NULL, "cam_zoom", &FollowCamZoom, SETTING_CLAMP,
+     FOLLOW_CAM_ZOOM_DEFAULT, FOLLOW_CAM_ZOOM_CLOSE, FOLLOW_CAM_ZOOM_FAR, NULL, NULL, NULL, NULL,
+     "Auto cam: resting distance, 0 close, 1 the original near view, 2 further out; L2 / R2 step on LBA2-DS",
+     SETTING_RECORDED, SETTING_BEFORE(FOLLOW_CAM_ZOOM_FAR)},
     {"FollowCameraInterior", NULL, "cam_interior", &FollowCamInterior, SETTING_TRUTHY,
      FOLLOW_CAM_INTERIOR_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Interior camera follows the player (1) or stays classic (0)", SETTING_RECORDED, SETTING_BEFORE(0)},

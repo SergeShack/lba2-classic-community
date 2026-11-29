@@ -177,12 +177,32 @@
 #define FOLLOW_CAM_ZOOM_STEP 200  /* distance change per frame while key held */
 #define FOLLOW_CAM_DIST_MIN 7000  /* closest the player can zoom in (must clear hero mesh) */
 #define FOLLOW_CAM_DIST_MAX 20000 /* furthest the player can zoom out */
-/* Resting arm length: the midpoint of the two VueCamera presets
- * (DefVueDistance[0]=10500, DefVueDistance[1]=17000). Set on the first frame and
- * restored by Center camera, so this is the zoom a player returns to. Unlike the
- * rest of this header it expands to engine state, so it is usable only where
- * DefVueDistance is declared. */
-#define FOLLOW_CAM_INITIAL_DIST ((DefVueDistance[0] + DefVueDistance[1]) / 2)
+/* Resting arm length, one of three (FollowCamZoom): a close view, the original
+ * game's near view (DefVueDistance[0]=10500), or the midpoint of the two
+ * VueCamera presets (DefVueDistance[1]=17000 is the far one), which is where
+ * the Auto camera rested before there was a choice. The close view is the near
+ * one pulled in by the same ratio the midpoint lies beyond it, and clear of the
+ * hero mesh (FOLLOW_CAM_DIST_MIN). Set on the first frame and restored by
+ * Center camera, so this is the zoom a player returns to; on LBA2-DS L2 and R2
+ * step between them. Unlike the rest of this header it expands to engine
+ * state, so it is usable only where DefVueDistance and FollowCamZoom are
+ * declared. */
+#define FOLLOW_CAM_ZOOM_CLOSE 0
+#define FOLLOW_CAM_ZOOM_NEAR 1
+#define FOLLOW_CAM_ZOOM_FAR 2
+#define FOLLOW_CAM_ZOOM_CLOSE_DIST 8000
+#define FOLLOW_CAM_ZOOM_DIST(level)                                                   \
+    ((level) <= FOLLOW_CAM_ZOOM_CLOSE ? FOLLOW_CAM_ZOOM_CLOSE_DIST                   \
+     : (level) == FOLLOW_CAM_ZOOM_NEAR ? DefVueDistance[0]                           \
+                                      : (DefVueDistance[0] + DefVueDistance[1]) / 2)
+#define FOLLOW_CAM_INITIAL_DIST FOLLOW_CAM_ZOOM_DIST(FollowCamZoom)
+/* The near view is LBA2-DS's default: the further one shows the underside of
+ * the sky more often on the Duo Lite's wide frame. */
+#if defined(LBA2_GAMEPAD_DS_LAYOUT)
+#define FOLLOW_CAM_ZOOM_DEFAULT FOLLOW_CAM_ZOOM_NEAR
+#else
+#define FOLLOW_CAM_ZOOM_DEFAULT FOLLOW_CAM_ZOOM_FAR
+#endif
 
 /* The Auto camera (FollowCamera), off by default: the classic camera is the original game's. The
  * dual-screen handheld build (LBA2-DS) turns it on, and the interior follow below with it, since its
