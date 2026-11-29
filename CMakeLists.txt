@@ -141,6 +141,21 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
     endif()
 endif()
 
+# On Android the game is one shared library, libmain.so, and every global and
+# function in it had default visibility. In a shared library a default symbol
+# may be interposed by another library at load time, so the compiler reached
+# each global through the GOT (two loads instead of one) and called each
+# function across files through the PLT, also with LTO, in the polygon fillers
+# and triangle setup as everywhere else. Nothing loads or overrides those
+# symbols: Java reaches the library only through SDL_main, which SDL_main.h
+# declares exported, and the JNIEXPORT functions, which are exported by their
+# own attribute. Hiding the rest lets the code address its globals and call
+# its functions directly. The code it generates computes the same values.
+if(ANDROID AND NOT LBA2_ANDROID_EXECUTABLE)
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-fvisibility=hidden>
+                        $<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden>)
+endif()
+
 # The link lines repeat some static libraries because GNU ld resolves them in
 # order (see SOURCES/CMakeLists.txt). Apple's linker resolves them in any order
 # and warns about each repeat, so turn that one warning off there.
