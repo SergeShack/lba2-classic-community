@@ -829,6 +829,22 @@ S32 Filler_TextureFlatZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
         Fill_CurZBufMin += Fill_ZBuf_LeftSlope;
     }
 
+    /* Read once per call: the span loop used these globals on every pixel,
+       and each store into Log or the Z-buffer goes through a U8/U16 pointer
+       the compiler must assume can alias them, so they were loaded again for
+       each pixel. Nothing in the loop writes them. */
+    const PTR_U16 zbufTest = POLYTEXT_PtrZBufferPatch;
+    const PTR_U16 zbufWrite = POLYTEXT_PtrZBuffer1;
+    const PTR_U8 logOut = POLYTEXT_PtrLog;
+    const PTR_U8 map = POLYTEXT_PtrMapPatch;
+    const PTR_U8 clut = POLYTEXT_PtrCLUT;
+    const U32 repMask = POLYTEXT_RepMaskPatch;
+    const U32 decZBuf = POLYTEXT_DecZBuf;
+    const U32 decMapUIntZBuf = POLYTEXT_DecMapUIntZBuf;
+    const U32 decMapV = POLYTEXT_DecMapV;
+    const U32 intMapU = POLYTEXT_IntMapU & 0xFF;
+    const U32 intMapV = POLYTEXT_IntMapV & 0xFF;
+
     while (1) {
         U32 fillWidth = (fillCurXMax >> 16) - (fillCurXMin >> 16);
         if ((fillCurXMax >> 16) > (fillCurXMin >> 16)) {
@@ -866,26 +882,26 @@ S32 Filler_TextureFlatZBuf(U32 nbLines, U32 fillCurXMin, U32 fillCurXMax) {
             U32 decU_intZ = (Fill_CurZBufMin >> 8) | (lineU << 16);
 
             do {
-                if ((decU_intZ & 0xFFFF) <= POLYTEXT_PtrZBufferPatch[offset]) {
-                    U8 colorIndex = POLYTEXT_PtrMapPatch[mapIndex];
-                    POLYTEXT_PtrZBuffer1[offset] = decU_intZ & 0xFFFF;
-                    POLYTEXT_PtrLog[offset] = POLYTEXT_PtrCLUT[colorIndex];
+                if ((decU_intZ & 0xFFFF) <= zbufTest[offset]) {
+                    U8 colorIndex = map[mapIndex];
+                    zbufWrite[offset] = decU_intZ & 0xFFFF;
+                    logOut[offset] = clut[colorIndex];
                 }
 
-                U8 carry = (zDec > (0xFFFFFFFF - POLYTEXT_DecZBuf));
-                zDec += POLYTEXT_DecZBuf;
-                U8 carry2 = (decU_intZ > (0xFFFFFFFF - POLYTEXT_DecMapUIntZBuf - carry));
-                decU_intZ += POLYTEXT_DecMapUIntZBuf + carry;
+                U8 carry = (zDec > (0xFFFFFFFF - decZBuf));
+                zDec += decZBuf;
+                U8 carry2 = (decU_intZ > (0xFFFFFFFF - decMapUIntZBuf - carry));
+                decU_intZ += decMapUIntZBuf + carry;
 
                 offset++;
 
-                mapIndex = (mapIndex & 0xFFFFFF00) | (((POLYTEXT_IntMapU & 0xFF) + (mapIndex & 0xFF) + carry2) & 0xFF);
+                mapIndex = (mapIndex & 0xFFFFFF00) | ((intMapU + (mapIndex & 0xFF) + carry2) & 0xFF);
 
-                carry = (lineVDec > (0xFFFFFFFF - POLYTEXT_DecMapV));
-                lineVDec += POLYTEXT_DecMapV;
-                mapIndex = (mapIndex & 0xFFFF00FF) | (((POLYTEXT_IntMapV & 0xFF) + (((mapIndex >> 8) & 0xFF) + carry) & 0xFF) << 8);
+                carry = (lineVDec > (0xFFFFFFFF - decMapV));
+                lineVDec += decMapV;
+                mapIndex = (mapIndex & 0xFFFF00FF) | ((intMapV + (((mapIndex >> 8) & 0xFF) + carry) & 0xFF) << 8);
 
-                mapIndex &= POLYTEXT_RepMaskPatch;
+                mapIndex &= repMask;
                 --fillWidth;
             } while (fillWidth);
         }
