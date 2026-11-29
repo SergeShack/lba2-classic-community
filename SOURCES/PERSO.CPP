@@ -2288,11 +2288,20 @@ static bool ProfileNameOrExit(const char *name, const char *source) {
  * reached. Executing a console command from here is what the console itself
  * already does when it is open during a modal, so it is no new exposure.
  */
-static void ControlPrePresent(U32 *frameBuffer, U32 pitch, U32 width, U32 height,
-                              const U8 *palette_rgb) {
+static S32 ControlPresentService(const U8 *pixels, U32 pitch, U32 width, U32 height,
+                                 const U8 *palette_rgb) {
     Control_ServiceListen();
     /* Every mode presents, so this is where the mouse's capture is decided. */
     MouseCapture_Update();
+    DsBridge_PresentService(pixels, pitch, width, height, palette_rgb);
+    /* Asked after the service above: a command it ran may have opened the
+       console or asked for a screenshot of this very frame. */
+    return DsBridge_WantsPresentPixels() || Console_WantsPresentPixels() ||
+           TouchOverlay_WantsDraw();
+}
+
+static void ControlPrePresent(U32 *frameBuffer, U32 pitch, U32 width, U32 height,
+                              const U8 *palette_rgb) {
     DsBridge_PrePresent(frameBuffer, pitch, width, height, palette_rgb);
     Console_PrePresent(frameBuffer, pitch, width, height, palette_rgb);
 }
@@ -2613,6 +2622,7 @@ int Lba2Main(int argc, char *argv[]) {
 
     /* Console hooks: keyboard toggle/input interception + final-frame overlay compositing. */
     SetEventFilter(Console_FeedEvent);
+    SetPresentServiceCallback(ControlPresentService);
     SetPrePresentCallback(ControlPrePresent);
 
     /* Touch virtual gamepad (Android / mobile). Init before Perftrace so

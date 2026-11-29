@@ -59,6 +59,9 @@ S32 TouchOverlay_HandleEvent(const PlatformEvent *event);
 void TouchOverlay_Render(U32 *frameBuffer, U32 pitch, U32 width, U32 height,
                          const U8 *palette_rgb);
 
+/* Non-zero when TouchOverlay_Render would draw on this frame. */
+S32 TouchOverlay_WantsDraw(void);
+
 /* Whether the backend supports an overlay. SDL3 currently enables it on
    Android; a TV can still wake it with a touch. Distinct from whether the
    visibility policy draws anything this frame. */

@@ -50,6 +50,14 @@ S32 DsBridge_VideoSkipHeld(S32 down, U32 nowMs);
 /* From the gameplay input poll: the hero is in a scene. */
 void DsBridge_NoteGameplay(void);
 
+/* Once per presented frame, with the indexed frame, before it is converted:
+   keeps the last gameplay frame for the game display while a modal runs. */
+void DsBridge_PresentService(const U8 *pixels, U32 pitch, U32 width, U32 height,
+                             const U8 *palette_rgb);
+/* Non-zero when DsBridge_PrePresent needs this frame's ARGB pixels: a modal
+   other than the holomap is on the second display. */
+S32 DsBridge_WantsPresentPixels(void);
+
 /* From the PrePresent chain, before anything else draws on the frame. */
 void DsBridge_PrePresent(U32 *frameBuffer, U32 pitch, U32 width, U32 height, const U8 *palette_rgb);
 

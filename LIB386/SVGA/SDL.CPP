@@ -28,6 +28,7 @@ S32 screenLockCount = 0;
 bool frameDirty = false;
 static PrePresentFn s_prePresent = NULL;
 static PrePresentFn s_overlayPrePresent = NULL;
+static PresentServiceFn s_presentService = NULL;
 static PresentTimingFn s_presentBegin = NULL;
 static PresentTimingFn s_presentEnd = NULL;
 
@@ -161,6 +162,7 @@ void CopyVideoArea(void *dst, const void *src, const U32 tabOffDst[], const T_BO
 
 void SetPrePresentCallback(PrePresentFn fn) { s_prePresent = fn; }
 void SetOverlayPrePresentCallback(PrePresentFn fn) { s_overlayPrePresent = fn; }
+void SetPresentServiceCallback(PresentServiceFn fn) { s_presentService = fn; }
 void SetPresentTimingCallbacks(PresentTimingFn begin, PresentTimingFn end) {
     s_presentBegin = begin;
     s_presentEnd = end;
@@ -182,9 +184,15 @@ static void PresentFrame() {
     memcpy(framePalette, paletteRgb, sizeof(framePalette));
     /* Log can hold an offscreen destination while only a growing zoom
        rectangle is copied to Phys. Pixels outside that rectangle stay visible. */
+    /* Without an overlay the backend may show the indexed pixels as they are,
+       which on Android saves converting and uploading four bytes per pixel. */
+    bool overlays = s_prePresent || s_overlayPrePresent;
+    if (s_presentService &&
+        !s_presentService((const U8 *)Phys, VideoSurfacePitch(), ModeResX, ModeResY, framePalette))
+        overlays = false;
     PlatformFrame frame = {
         (const U8 *)Phys, ModeResX, ModeResY, VideoSurfacePitch(), framePalette,
-        (s_prePresent || s_overlayPrePresent) ? ApplyOverlays : NULL};
+        overlays ? ApplyOverlays : NULL};
     g_platform.window.present(&frame);
 }
 

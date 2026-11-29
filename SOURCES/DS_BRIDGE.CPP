@@ -20,6 +20,8 @@
 #include <SYSTEM/KEYBOARD_KEYS.H>
 #include <SYSTEM/MOUSE.H>
 
+#include <PLATFORM/PLATFORM.H>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -89,7 +91,10 @@ static S32 s_modalStack[DS_MODAL_DEPTH];
 static S32 s_modalDepth = 0;
 static S32 s_overlayOff = 0;
 
-static U32 *s_snapshot = NULL;
+/* The last gameplay frame, kept indexed with its palette: a quarter of the
+   bytes of the converted frame, copied on every gameplay frame. */
+static U8 *s_snapshot = NULL;
+static U8 s_snapPalette[256 * 3];
 static U32 s_snapW = 0;
 static U32 s_snapH = 0;
 static U32 s_frameW = 0;
@@ -478,42 +483,57 @@ extern "C" void ApplyCompanionKeys(void) {
     PublishState();
 }
 
+void DsBridge_PresentService(const U8 *pixels, U32 pitch, U32 width, U32 height,
+                             const U8 *palette_rgb) {
+    if (!DsLink_IsActive() || pixels == NULL || palette_rgb == NULL || width == 0 || height == 0)
+        return;
+    s_frameW = width;
+    s_frameH = height;
+    /* A cutscene is no frame to hold the game display at afterwards. */
+    if (CurrentModal() != DS_MODAL_NONE || s_videoDepth > 0)
+        return;
+    if (s_snapW != width || s_snapH != height) {
+        free(s_snapshot);
+        s_snapshot = (U8 *)malloc((size_t)width * height);
+        s_snapW = s_snapshot ? width : 0;
+        s_snapH = s_snapshot ? height : 0;
+    }
+    if (s_snapshot) {
+        for (U32 y = 0; y < height; y++)
+            memcpy(s_snapshot + (size_t)y * width, pixels + (size_t)y * pitch, width);
+        memcpy(s_snapPalette, palette_rgb, sizeof(s_snapPalette));
+    }
+}
+
+S32 DsBridge_WantsPresentPixels(void) {
+    if (!DsLink_IsActive())
+        return 0;
+    const S32 modal = CurrentModal();
+    return modal != DS_MODAL_NONE && modal != DS_MODAL_HOLOMAP && s_videoDepth == 0;
+}
+
 void DsBridge_PrePresent(U32 *frameBuffer, U32 pitch, U32 width, U32 height, const U8 *palette_rgb) {
     (void)palette_rgb;
     if (!DsLink_IsActive() || frameBuffer == NULL || width == 0 || height == 0)
         return;
-    s_frameW = width;
-    s_frameH = height;
 
     /* The holomap stays on the game display, where the globe has room; the
        panel turns and zooms it. A cutscene plays there too, even one started
-       from a modal, and is no frame to hold that display at afterwards. */
-    if (CurrentModal() == DS_MODAL_HOLOMAP || s_videoDepth > 0)
+       from a modal, and is no frame to hold that display at afterwards.
+       Gameplay frames were kept by DsBridge_PresentService. */
+    const S32 modal = CurrentModal();
+    if (modal == DS_MODAL_HOLOMAP || modal == DS_MODAL_NONE || s_videoDepth > 0)
         return;
-
-    if (CurrentModal() == DS_MODAL_NONE) {
-        if (s_snapW != width || s_snapH != height) {
-            free(s_snapshot);
-            s_snapshot = (U32 *)malloc(sizeof(U32) * width * height);
-            s_snapW = s_snapshot ? width : 0;
-            s_snapH = s_snapshot ? height : 0;
-        }
-        if (s_snapshot) {
-            for (U32 y = 0; y < height; y++)
-                memcpy(s_snapshot + y * width, (U8 *)frameBuffer + y * pitch, sizeof(U32) * width);
-        }
-        return;
-    }
 
     DsLink_PublishFrame(frameBuffer, pitch, (S32)width, (S32)height);
 
     /* The game display holds the last gameplay frame while the modal runs
        below, or stays dark if there has been none yet (the title menu). */
-    for (U32 y = 0; y < height; y++) {
-        U32 *row = (U32 *)((U8 *)frameBuffer + y * pitch);
-        if (s_snapshot && s_snapW == width && s_snapH == height)
-            memcpy(row, s_snapshot + y * width, sizeof(U32) * width);
-        else
-            memset(row, 0, sizeof(U32) * width);
+    if (s_snapshot && s_snapW == width && s_snapH == height) {
+        PlatformFrame snap = {s_snapshot, width, height, width, s_snapPalette, NULL};
+        if (Platform_ConvertIndexedFrame(&snap, frameBuffer, pitch))
+            return;
     }
+    for (U32 y = 0; y < height; y++)
+        memset((U8 *)frameBuffer + y * pitch, 0, sizeof(U32) * width);
 }

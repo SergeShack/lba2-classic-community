@@ -43,6 +43,10 @@ void Console_PrintColored(int colour, const char *fmt, ...);
 /** Called from video layer pre-present callback. Overlays console onto ARGB frameBuffer if open. */
 void Console_PrePresent(U32 *frameBuffer, U32 pitch, U32 width, U32 height, const U8 *palette_rgb);
 
+/** Non-zero when Console_PrePresent has something to do this frame: the console
+ *  is open, or a PPM screenshot of the presented frame is pending. */
+int Console_WantsPresentPixels(void);
+
 /** Event filter: call from ManageEvents. Returns 1 if event was consumed (toggle or console input). */
 int Console_FeedEvent(const PlatformEvent *event);
 

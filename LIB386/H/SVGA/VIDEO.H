@@ -54,6 +54,15 @@ void SetPrePresentCallback(PrePresentFn fn);
  *  overlay. Same signature as PrePresentFn. */
 void SetOverlayPrePresentCallback(PrePresentFn fn);
 
+/** Optional service run once per presented frame, before the ARGB conversion,
+ *  with the indexed frame and its palette (256*3 bytes). It returns non-zero
+ *  when the pre-present callbacks above have something to do with the ARGB
+ *  pixels this frame. When it returns zero they are skipped, and a backend may
+ *  then present the indexed pixels without converting them. Without a service
+ *  the callbacks run on every frame. */
+typedef S32 (*PresentServiceFn)(const U8 *pixels, U32 pitch, U32 width, U32 height, const U8 *palette_rgb);
+void SetPresentServiceCallback(PresentServiceFn fn);
+
 /** Optional timing taps around the present path (palette LUT scan + texture upload + GL submit + vsync wait).
     Both callbacks must be set together (or both NULL); called at most once per UnlockVideoSurface. */
 typedef void (*PresentTimingFn)(void);

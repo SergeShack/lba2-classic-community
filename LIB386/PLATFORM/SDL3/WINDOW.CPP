@@ -4,6 +4,7 @@
 #include <SYSTEM/ANDROID.H>
 
 #include <assert.h>
+#include <string.h>
 
 namespace {
 bool s_initialized = false;
@@ -21,6 +22,23 @@ bool (*s_fullscreenProbe)(SDL_Window *, bool) = NULL;
 #endif
 #if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
 StagingBuffer s_staging = {NULL, 0, 0};
+#endif
+/* The texture PresentTexture shows: whichever one the last frame went to. */
+SDL_Texture *s_shown = NULL;
+#if defined(__ANDROID__)
+/* A frame no overlay draws on goes to the GPU as it is, indexed, with the
+   palette beside it, when the renderer takes palettised textures (SDL 3.4):
+   a quarter of the bytes to upload and no conversion on the game thread,
+   which on the Duo Lite is about 1.5 ms of a frame. The renderer looks each
+   pixel up in the same palette, so with the nearest filter the picture is the
+   one the ARGB path gives. Other filters keep the ARGB path, whose filtering
+   is the GPU's own. */
+SDL_Texture *s_indexTexture = NULL;
+SDL_Palette *s_palette = NULL;
+uint8_t s_paletteRgb[256 * 3];
+bool s_paletteSet = false;
+bool s_indexChecked = false;
+bool s_indexSupported = false;
 #endif
 
 void HideGameCursor(void) {
@@ -82,10 +100,83 @@ void SetLogicalPresentation(uint32_t width, uint32_t height) {
     }
 }
 
+#if defined(__ANDROID__)
+bool RendererTakesIndex8(void) {
+    if (!s_indexChecked) {
+        s_indexChecked = true;
+        const SDL_PixelFormat *formats = (const SDL_PixelFormat *)SDL_GetPointerProperty(
+            SDL_GetRendererProperties(s_renderer), SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, NULL);
+        for (; formats && *formats != SDL_PIXELFORMAT_UNKNOWN; ++formats) {
+            if (*formats == SDL_PIXELFORMAT_INDEX8) {
+                s_indexSupported = true;
+                break;
+            }
+        }
+        Platform_Log(PLATFORM_LOG_INFO, "Indexed presentation: %s (renderer %s)",
+                     s_indexSupported ? "on" : "off", SDL_GetRendererName(s_renderer));
+    }
+    return s_indexSupported;
+}
+
+void DestroyIndexTexture(void) {
+    if (s_shown == s_indexTexture)
+        s_shown = NULL;
+    if (s_indexTexture) {
+        SDL_DestroyTexture(s_indexTexture);
+        s_indexTexture = NULL;
+    }
+}
+
+/* Without it every frame takes the ARGB path, as before. */
+void CreateIndexTexture(uint32_t width, uint32_t height) {
+    DestroyIndexTexture();
+    if (!RendererTakesIndex8())
+        return;
+    if (s_palette == NULL) {
+        s_palette = SDL_CreatePalette(256);
+        s_paletteSet = false;
+    }
+    if (s_palette)
+        s_indexTexture = SDL_CreateTexture(s_renderer, SDL_PIXELFORMAT_INDEX8,
+                                           SDL_TEXTUREACCESS_STREAMING, (int)width, (int)height);
+    if (s_indexTexture == NULL || !SDL_SetTexturePalette(s_indexTexture, s_palette)) {
+        Platform_Log(PLATFORM_LOG_WARN, "Indexed presentation unavailable at %ux%u: %s",
+                     width, height, SDL_GetError());
+        DestroyIndexTexture();
+        return;
+    }
+    ApplyScaleMode(s_indexTexture);
+}
+
+bool PresentIndexed(const PlatformFrame *frame) {
+    if (memcmp(s_paletteRgb, frame->palette_rgb, sizeof(s_paletteRgb)) != 0 || !s_paletteSet) {
+        SDL_Color colors[256];
+        for (int i = 0; i < 256; ++i) {
+            colors[i].r = frame->palette_rgb[i * 3 + 0];
+            colors[i].g = frame->palette_rgb[i * 3 + 1];
+            colors[i].b = frame->palette_rgb[i * 3 + 2];
+            colors[i].a = 255;
+        }
+        if (!SDL_SetPaletteColors(s_palette, colors, 0, 256)) {
+            Platform_Log(PLATFORM_LOG_ERROR, "Unable to set the presentation palette: %s", SDL_GetError());
+            return false;
+        }
+        memcpy(s_paletteRgb, frame->palette_rgb, sizeof(s_paletteRgb));
+        s_paletteSet = true;
+    }
+    if (!SDL_UpdateTexture(s_indexTexture, NULL, frame->pixels, (int)frame->pitch)) {
+        Platform_Log(PLATFORM_LOG_ERROR, "Unable to upload indexed presentation texture: %s", SDL_GetError());
+        return false;
+    }
+    s_shown = s_indexTexture;
+    return true;
+}
+#endif
+
 bool PresentTexture(void) {
     if (!SDL_SetRenderDrawColor(s_renderer, 0, 0, 0, 255) ||
         !SDL_RenderClear(s_renderer) ||
-        !SDL_RenderTexture(s_renderer, s_texture, NULL, NULL)) {
+        !SDL_RenderTexture(s_renderer, s_shown ? s_shown : s_texture, NULL, NULL)) {
         Platform_Log(PLATFORM_LOG_ERROR, "Unable to present SDL frame: %s", SDL_GetError());
         return false;
     }
@@ -203,6 +294,10 @@ bool SDL3_CreateWindow(uint32_t width, uint32_t height, bool fullscreen) {
         return false;
     }
     ApplyScaleMode(s_texture);
+    s_shown = s_texture;
+#if defined(__ANDROID__)
+    CreateIndexTexture(width, height);
+#endif
     s_width = width;
     s_height = height;
     SetLogicalPresentation(width, height);
@@ -254,6 +349,10 @@ bool SDL3_ResizeWindow(uint32_t width, uint32_t height, bool keepWindowSize) {
        downshifts leave the player's window alone; their explicit choice moves it. */
     if (!keepWindowSize)
         SDL_SetWindowSize(s_window, (int)width, (int)height);
+    s_shown = NULL;
+#if defined(__ANDROID__)
+    DestroyIndexTexture();
+#endif
     if (s_texture) {
         SDL_DestroyTexture(s_texture);
         s_texture = NULL;
@@ -267,6 +366,10 @@ bool SDL3_ResizeWindow(uint32_t width, uint32_t height, bool keepWindowSize) {
         return false;
     }
     ApplyScaleMode(s_texture);
+    s_shown = s_texture;
+#if defined(__ANDROID__)
+    CreateIndexTexture(width, height);
+#endif
     s_width = width;
     s_height = height;
     SetLogicalPresentation(width, height);
@@ -276,6 +379,17 @@ bool SDL3_ResizeWindow(uint32_t width, uint32_t height, bool keepWindowSize) {
 void SDL3_DestroyWindow(void) {
 #if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
     StagingBufferFree(&s_staging);
+#endif
+    s_shown = NULL;
+#if defined(__ANDROID__)
+    DestroyIndexTexture();
+    if (s_palette) {
+        SDL_DestroyPalette(s_palette);
+        s_palette = NULL;
+    }
+    s_paletteSet = false;
+    s_indexChecked = false;
+    s_indexSupported = false;
 #endif
     if (s_texture) {
         SDL_DestroyTexture(s_texture);
@@ -367,6 +481,10 @@ bool SDL3_SetPresentFilter(PlatformPresentFilter mode) {
         return false;
     if (s_texture && !SDL_SetTextureScaleMode(s_texture, resolved))
         return false;
+#if defined(__ANDROID__)
+    if (s_indexTexture)
+        SDL_SetTextureScaleMode(s_indexTexture, resolved);
+#endif
     const bool changed = (resolved != s_scaleMode);
     s_scaleMode = resolved;
     /* A paused or menu screen does not present again until something moves. */
@@ -400,6 +518,12 @@ bool SDL3_Present(const PlatformFrame *frame) {
         Platform_Log(PLATFORM_LOG_ERROR, "%s", SDL_GetError());
         return false;
     }
+#if defined(__ANDROID__)
+    if (frame->overlay == NULL && s_indexTexture != NULL && s_scaleMode == SDL_SCALEMODE_NEAREST &&
+        frame->pixels != NULL && frame->palette_rgb != NULL && frame->pitch >= frame->width &&
+        PresentIndexed(frame))
+        return PresentTexture();
+#endif
     void *pixels = NULL;
     uint32_t pitch = 0;
 #if defined(__ANDROID__) || defined(LBA2_SDL3_TEST_STAGING)
@@ -431,6 +555,8 @@ bool SDL3_Present(const PlatformFrame *frame) {
 #else
     SDL_UnlockTexture(s_texture);
 #endif
+    if (converted)
+        s_shown = s_texture;
     return converted && PresentTexture();
 }
 }
