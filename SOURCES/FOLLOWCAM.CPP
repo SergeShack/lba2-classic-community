@@ -537,10 +537,11 @@ static S32 FollowCamCatchupOwed(S32 catchupDiff) {
 
 /* The follow camera re-renders when the hero moved or turned, the player panned,
  * BetaCam still has catch-up pending, the zoom/elevation changed, or the
- * ground-lift / manual-hold / look-at point are still settling (the last three
- * keep this true so they finish easing while the hero stands still). */
+ * zoom arm, ground-lift / manual-hold / look-at point are still settling (the
+ * last four keep this true so they finish easing while the hero stands still;
+ * the arm only eases outside a camera zone, so only there does it count). */
 static S32 FollowCamNeedsUpdate(T_OBJ_3D *ptr3d, S32 catchupDiff) {
-    return ptr3d->X != FollowCamPrevHeroX OR ptr3d->Y != FollowCamPrevHeroY OR ptr3d->Z != FollowCamPrevHeroZ OR ptr3d->Beta != FollowCamPrevHeroBeta OR AddBetaCam != FollowCamPrevAddBeta OR FollowCamCatchupOwed(catchupDiff) OR FollowCamBaseDist != FollowCamPrevBaseDist OR AlphaCam != FollowCamPrevAlphaCam OR FollowCamGroundSettling OR(FollowCamObstruct AND(FollowCamObstructExtra != FollowCamObstructTarget OR FollowCamObstructSnap)) OR FollowCamManualHold OR FollowCamTargetLagX OR FollowCamTargetLagY OR FollowCamTargetLagZ;
+    return ptr3d->X != FollowCamPrevHeroX OR ptr3d->Y != FollowCamPrevHeroY OR ptr3d->Z != FollowCamPrevHeroZ OR ptr3d->Beta != FollowCamPrevHeroBeta OR AddBetaCam != FollowCamPrevAddBeta OR FollowCamCatchupOwed(catchupDiff) OR FollowCamBaseDist != FollowCamPrevBaseDist OR(!CameraZone AND FollowCamEffectiveDist != FollowCamBaseDist) OR AlphaCam != FollowCamPrevAlphaCam OR FollowCamGroundSettling OR(FollowCamObstruct AND(FollowCamObstructExtra != FollowCamObstructTarget OR FollowCamObstructSnap)) OR FollowCamManualHold OR FollowCamTargetLagX OR FollowCamTargetLagY OR FollowCamTargetLagZ;
 }
 
 /* The eases paced by the clock start over: the next update is not timed from
