@@ -19,6 +19,7 @@
 #include "FOLLOWCAM.H"
 #include "FOLLOWCAM_CFG.H"
 #include "FOLLOWCAM_MATH.H"
+#include "PERFTRACE.H" /* the exterior background's steps */
 #include "JOYSTICK.H"
 #include "BOOT_EXIT.H"
 #include "MOUSE_CAPTURE.H"
@@ -325,7 +326,9 @@ void AffGrilleExt() {
 
     ClearAniPoly();
 
+    Perftrace_PhaseBegin(PERFTRACE_PHASE_EXT_CLS);
     ClsTerrainZBuf();
+    Perftrace_PhaseEnd(PERFTRACE_PHASE_EXT_CLS);
 
     ManageSystem(); // for streaming
 
@@ -335,16 +338,22 @@ void AffGrilleExt() {
     if (FlagDrawHorizon)
 #endif
     {
+        Perftrace_PhaseBegin(PERFTRACE_PHASE_EXT_HORIZON);
         DrawHorizon2ZBuf();
+        Perftrace_PhaseEnd(PERFTRACE_PHASE_EXT_HORIZON);
     }
 
     ManageSystem(); // for streaming
 
+    Perftrace_PhaseBegin(PERFTRACE_PHASE_EXT_TERRAIN);
     AffichageTerrainZBuf();
+    Perftrace_PhaseEnd(PERFTRACE_PHASE_EXT_TERRAIN);
 
     ManageSystem(); // for streaming
 
+    Perftrace_PhaseBegin(PERFTRACE_PHASE_EXT_SKYSEA);
     DrawSkySeaZBuf();
+    Perftrace_PhaseEnd(PERFTRACE_PHASE_EXT_SKYSEA);
 
     ManageSystem(); // for streaming
 
@@ -352,7 +361,9 @@ void AffGrilleExt() {
 
     Switch_Fillers(FILL_POLY_TEXTURES);
 
+    Perftrace_PhaseBegin(PERFTRACE_PHASE_EXT_COPY);
     CopyScreen(Log, Screen);
+    Perftrace_PhaseEnd(PERFTRACE_PHASE_EXT_COPY);
 
 #ifdef LBA_EDITOR
     if (FlagInfos & INFO_CAMERA) {

@@ -119,7 +119,8 @@ int Perftrace_SetLogPath(const char *path) {
     if (!s_log)
         return -1;
     perftrace_register_atexit();
-    fprintf(s_log, "# perftrace log: cube tag frame_us scene_us present_us presents\n");
+    fprintf(s_log, "# perftrace log: cube tag frame_us scene_us present_us presents"
+                   " ext_cls_us ext_horizon_us ext_terrain_us ext_skysea_us ext_copy_us\n");
     return 0;
 }
 
@@ -140,9 +141,14 @@ void Perftrace_FrameEnd(void) {
         out->scene_tag = 0;
 
     if (s_log) {
-        fprintf(s_log, "%ld %s %lu %lu %lu %lu\n", (long)NumCube, tag_name(out->scene_tag),
+        fprintf(s_log, "%ld %s %lu %lu %lu %lu %lu %lu %lu %lu %lu\n", (long)NumCube, tag_name(out->scene_tag),
                 (unsigned long)out->frame_us, (unsigned long)out->phase_us[PERFTRACE_PHASE_SCENE],
-                (unsigned long)out->phase_us[PERFTRACE_PHASE_PRESENT], (unsigned long)s_presents);
+                (unsigned long)out->phase_us[PERFTRACE_PHASE_PRESENT], (unsigned long)s_presents,
+                (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_CLS],
+                (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_HORIZON],
+                (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_TERRAIN],
+                (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_SKYSEA],
+                (unsigned long)out->phase_us[PERFTRACE_PHASE_EXT_COPY]);
     }
 
     s_ring_head = (s_ring_head + 1) % PERFTRACE_RING_SIZE;
@@ -310,8 +316,14 @@ static void dump_section(FILE *f, const char *label, int tag_filter, int max_sam
             (unsigned long)s.p99, (unsigned long)s.max, avg_fps);
     fprintf(f, "  scene avg=%.0f us  (%.1f%% of frame)\n",
             n ? (double)s.sum_phase[PERFTRACE_PHASE_SCENE] / (double)n : 0.0, scene_share);
-    fprintf(f, "  present avg=%.0f us  (%.1f%% of frame)\n\n",
+    fprintf(f, "  present avg=%.0f us  (%.1f%% of frame)\n",
             n ? (double)s.sum_phase[PERFTRACE_PHASE_PRESENT] / (double)n : 0.0, present_share);
+    fprintf(f, "  exterior background avg us: cls=%.0f  horizon=%.0f  terrain=%.0f  skysea=%.0f  copy=%.0f\n\n",
+            n ? (double)s.sum_phase[PERFTRACE_PHASE_EXT_CLS] / (double)n : 0.0,
+            n ? (double)s.sum_phase[PERFTRACE_PHASE_EXT_HORIZON] / (double)n : 0.0,
+            n ? (double)s.sum_phase[PERFTRACE_PHASE_EXT_TERRAIN] / (double)n : 0.0,
+            n ? (double)s.sum_phase[PERFTRACE_PHASE_EXT_SKYSEA] / (double)n : 0.0,
+            n ? (double)s.sum_phase[PERFTRACE_PHASE_EXT_COPY] / (double)n : 0.0);
     free(frame);
     free(phase);
 }

@@ -15,7 +15,14 @@ extern "C" {
 enum {
     PERFTRACE_PHASE_SCENE = 0,
     PERFTRACE_PHASE_PRESENT = 1,
-    PERFTRACE_PHASE_COUNT = 2
+    /* Inside SCENE, the exterior background (AffGrilleExt), step by step. What
+       is left of SCENE after them is the objects, sprites and overlays. */
+    PERFTRACE_PHASE_EXT_CLS = 2,     /* ClsTerrainZBuf */
+    PERFTRACE_PHASE_EXT_HORIZON = 3, /* DrawHorizon2ZBuf */
+    PERFTRACE_PHASE_EXT_TERRAIN = 4, /* AffichageTerrainZBuf: ground and decors */
+    PERFTRACE_PHASE_EXT_SKYSEA = 5,  /* DrawSkySeaZBuf */
+    PERFTRACE_PHASE_EXT_COPY = 6,    /* the background copied to Screen */
+    PERFTRACE_PHASE_COUNT = 7
 };
 
 void Perftrace_Init(void);

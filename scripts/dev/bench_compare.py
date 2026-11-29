@@ -264,7 +264,7 @@ def read_run(workdir):
         for line in f:
             if line.startswith("#"):
                 continue
-            f6 = line.split()
+            f6 = line.split()[:6]  # later columns: the exterior background's steps
             if len(f6) != 6:
                 raise RuntimeError(
                     f"{log}: want 6 fields per frame, got {line!r}; "
