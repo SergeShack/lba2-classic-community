@@ -1,6 +1,6 @@
 # Camera
 
-Outdoors, LBA2 Classic Community has two cameras. The **classic camera** is the original game's: it sits at fixed angles and jumps when Twinsen walks off screen. The **Auto camera** is a community addition: a third-person camera that follows behind Twinsen and that you can orbit, tilt and zoom. It is off by default. Interiors keep the original isometric view with either camera; an experimental interior follow, off by default, keeps Twinsen in the middle of it (see [Interiors](#interiors)).
+Outdoors, LBA2 Classic Community has two cameras. The **classic camera** is the original game's: it sits at fixed angles and jumps when Twinsen walks off screen. The **Auto camera** is a community addition: a third-person camera that follows behind Twinsen and that you can orbit, tilt and zoom. It is off by default, except in the LBA2-DS (dual-screen handheld) build, where it and the interior follow are both on. Interiors keep the original isometric view with either camera; an experimental interior follow, off by default, keeps Twinsen in the middle of it (see [Interiors](#interiors)).
 
 How the cameras work inside the engine is in [CAMERA_INTERNALS.md](CAMERA_INTERNALS.md).
 

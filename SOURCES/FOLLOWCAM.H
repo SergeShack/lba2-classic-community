@@ -304,6 +304,11 @@ extern S32 DbgCamTrace;
 extern void FollowCam_ReadConfig(void);
 extern void FollowCam_WriteConfig(void);
 
+/* Move the FollowCamera row of the boot table off an older default, under the
+ * same marker FollowCam_ReadConfig moves the others by. CONFIG_FILE.CPP calls it
+ * right after reading that table. Returns how many rows moved. */
+extern S32 FollowCam_MoveBootDefaults(const T_SETTING *table, S32 count);
+
 /* The table itself, for what walks every setting: the recording header. */
 extern const T_SETTING *FollowCam_Settings(S32 *count);
 

@@ -159,7 +159,7 @@ static const T_SETTING BootSettings[] = {
     {"AllCameras", NULL, NULL, &AllCameras, SETTING_RAW, TRUE, SETTING_MIN_NONE, SETTING_MAX_NONE, NULL, NULL, NULL},
     /* User-facing name: "Auto camera" (menu/docs); the legacy spelling is read
        so an existing cfg keeps working. The camera module owns its cvar. */
-    {"FollowCamera", "AutoCameraCenter", NULL, &FollowCamera, SETTING_OR_DEFAULT, FALSE, 0, 1, NULL, NULL, NULL},
+    {"FollowCamera", "AutoCameraCenter", NULL, &FollowCamera, SETTING_OR_DEFAULT, FOLLOW_CAM_DEFAULT, 0, 1, NULL, NULL, NULL},
     {"DetailLevel", NULL, NULL, &DetailLevel, SETTING_CLAMP, MAX_DETAIL_LEVEL, 0, MAX_DETAIL_LEVEL, NULL, NULL,
      ApplyDetailLevel},
     {"FullScreen", NULL, NULL, &VideoFullScreen, SETTING_OR_DEFAULT, TRUE, 0, 1, NULL, NULL, NULL, NULL, NULL,
@@ -307,6 +307,7 @@ void ReadConfigFile(void) {
         strcpy(PlayerName, ptr);
 
     Settings_ReadConfig(BootSettings, BOOT_SETTING_COUNT);
+    FollowCam_MoveBootDefaults(BootSettings, BOOT_SETTING_COUNT);
 
     /* The settings above are values; these are the side effects taking them. */
     SetWindowFullscreen(DisplayFullScreen != FALSE);

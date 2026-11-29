@@ -21,7 +21,7 @@
  * display rate (~60 Hz). When the hero is idle, all work is skipped entirely. */
 /* Settings, read from the cfg and mostly exposed as console cvars. Defaults in
  * FOLLOWCAM_CFG.H. Declared in FOLLOWCAM.H. */
-S32 FollowCamera = FALSE;
+S32 FollowCamera = FOLLOW_CAM_DEFAULT;
 S32 FollowCamInterior = FOLLOW_CAM_INTERIOR_DEFAULT;
 S32 FollowCamReengageFrames = FOLLOW_CAM_REENGAGE_FRAMES_DEFAULT;
 S32 FollowCamDriftDivisor = FOLLOW_CAM_DRIFT_DIVISOR_DEFAULT;
@@ -2114,27 +2114,52 @@ static const T_SETTING FollowCamSettings[] = {
        fallback and its own rule; giving this row a key would read the same
        global twice under two rules, and this table runs last. */
     /* The interior half (SIN). Unlike the exterior switch below it has a key here: nothing reads it
-       at boot, so this row is how it reaches lba2.cfg. Off by default, and off is the classic margin
-       camera. Recorded: it moves Start*Cube, which saves carry. */
+       at boot, so this row is how it reaches lba2.cfg. Off by default (on in LBA2-DS), and off is the
+       classic margin camera. Recorded: it moves Start*Cube, which saves carry. */
     {"FollowCameraInterior", NULL, "cam_interior", &FollowCamInterior, SETTING_TRUTHY,
      FOLLOW_CAM_INTERIOR_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Interior camera follows the player (1) or stays classic (0)", SETTING_RECORDED, SETTING_BEFORE(0)},
-    {NULL, NULL, "cam_follow", &FollowCamera, SETTING_TRUTHY, FALSE, 0, 1, NULL, NULL, NULL, NULL,
+    {NULL, NULL, "cam_follow", &FollowCamera, SETTING_TRUTHY, FOLLOW_CAM_DEFAULT, 0, 1, NULL, NULL, NULL, NULL,
      "Auto camera (third-person follow) enable", SETTING_RECORDED, SETTING_BEFORE_NONE},
 };
 #define FOLLOW_CAM_SETTING_COUNT ((S32)(sizeof(FollowCamSettings) / sizeof(FollowCamSettings[0])))
 
 /* Which camera defaults an lba2.cfg was written under. v0.13.2 wrote every row,
  * so its players' files hold its defaults as if chosen; marker 1 moves those
- * still at them to the defaults the Auto camera has had since. */
+ * still at them to the defaults the Auto camera has had since. Marker 2 turns
+ * both cameras on (Outdoors: Auto, Indoors: Follow) in a file that still holds
+ * them off, as every LBA2-DS 1.0 cfg does; a build that keeps them off
+ * by default has no move at that marker. */
 #define FOLLOW_CAM_DEFAULTS_MARKER "FollowCamDefaults"
-#define FOLLOW_CAM_DEFAULTS_VERSION 1
+#define FOLLOW_CAM_DEFAULTS_VERSION 2
 
 static const T_SETTING_DEFAULT_MOVE FollowCamDefaultMoves[] = {
     {"FollowCamWorldAnchor", 0, 1},
     {"FollowCamHoldAngle", 1, 1},
     {"FollowCamShotBlendMs", 600, 1},
+#if FOLLOW_CAM_DEFAULT
+    {"FollowCameraInterior", 0, 2},
+#endif
 };
+
+/* The FollowCamera row is CONFIG_FILE.CPP's, read with the boot settings; it
+ * moves under the same marker as the rest of the camera. */
+S32 FollowCam_MoveBootDefaults(const T_SETTING *table, S32 count) {
+#if FOLLOW_CAM_DEFAULT
+    static const T_SETTING_DEFAULT_MOVE moves[] = {
+        {"FollowCamera", 0, 2},
+    };
+    S32 moved = Settings_MoveDefaults(table, count, FOLLOW_CAM_DEFAULTS_MARKER, FOLLOW_CAM_DEFAULTS_VERSION, moves,
+                                      (S32)(sizeof(moves) / sizeof(moves[0])));
+    if (moved > 0)
+        Log_Info("[cam] lba2.cfg held the Auto camera off at an older default: turned on");
+    return moved;
+#else
+    (void)table;
+    (void)count;
+    return 0;
+#endif
+}
 
 void FollowCam_ReadConfig(void) {
     S32 moved;
@@ -2145,8 +2170,8 @@ void FollowCam_ReadConfig(void) {
                                   (S32)(sizeof(FollowCamDefaultMoves) / sizeof(FollowCamDefaultMoves[0])));
     if (moved > 0)
         Log_Info("[cam] lba2.cfg held %d Auto camera setting(s) at an older default: moved to the current one "
-                 "(world anchor %d, hold angle %d, shot blend %d ms)",
-                 moved, FollowCamWorldAnchor, FollowCamHoldAngle, FollowCamShotBlendMs);
+                 "(world anchor %d, hold angle %d, shot blend %d ms, interior follow %d)",
+                 moved, FollowCamWorldAnchor, FollowCamHoldAngle, FollowCamShotBlendMs, FollowCamInterior);
 }
 
 void FollowCam_WriteConfig(void) {

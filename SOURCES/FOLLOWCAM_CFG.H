@@ -184,8 +184,17 @@
  * DefVueDistance is declared. */
 #define FOLLOW_CAM_INITIAL_DIST ((DefVueDistance[0] + DefVueDistance[1]) / 2)
 
+/* The Auto camera (FollowCamera), off by default: the classic camera is the original game's. The
+ * dual-screen handheld build (LBA2-DS) turns it on, and the interior follow below with it, since its
+ * pad has a right stick to orbit with and the classic camera's jumps read worse on a small screen. */
+#if defined(LBA2_GAMEPAD_DS_LAYOUT)
+#define FOLLOW_CAM_DEFAULT 1
+#else
+#define FOLLOW_CAM_DEFAULT 0
+#endif
+
 /* Interior follow (FollowCamInterior) ---------------------------------------*/
-/* Community addition, off by default like the exterior Auto camera it is named beside. On, the
+/* Community addition, off by default like the exterior Auto camera it is named beside (on in LBA2-DS). On, the
  * ISOMETRIC view keeps the hero in the middle of the picture instead of waiting for him to reach the
  * screen margin: the eye is placed on his own position every frame, so the room slides past him at
  * exactly his walking speed, the way the exterior camera's does. The TILE it is drawn from still moves
@@ -193,7 +202,7 @@
  * lattice are anchored to -- but the eye does not wait for it.
  * There is no angle to lerp here and nothing to zoom: an interior's camera is a position, and this is
  * the switch that keeps it on the hero. The classic margin behaviour is unchanged when this is off. */
-#define FOLLOW_CAM_INTERIOR_DEFAULT 0
+#define FOLLOW_CAM_INTERIOR_DEFAULT FOLLOW_CAM_DEFAULT
 /* How far the eye may be from its tile before the view is CUT rather than moved there: walking never
  * takes it more than a brick away, since it sits on the hero, so anything further came from the tile
  * being moved by something else (a respawn, a savegame load, a script re-pointing the camera), which

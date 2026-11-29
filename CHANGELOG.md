@@ -10,6 +10,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### LBA2-DS
+
+- The camera now starts as **Outdoors: Auto** and **Indoors: Follow**. A
+  `lba2.cfg` written by LBA2-DS 1.0 that still holds them at the old default
+  (Classic) is switched once on the first boot (`FollowCamDefaults: 2`);
+  either can be set back under Options → Advanced options → Camera.
+
 ### Display & render
 
 - The Auto camera holds its direction when Twinsen turns, and comes back
