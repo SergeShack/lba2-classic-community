@@ -8,7 +8,8 @@
 # Needs ANDROID_NDK, SDL3_ANDROID_DIR (scripts/dev/build-sdl3-android.sh) and
 # ANDROID_HOME / JAVA_HOME for Gradle. LBA2DS_KEYSTORE_PROPERTIES, when set,
 # signs the release with its key (android-ds/app/build.gradle.kts); otherwise
-# the debug key does. Output: dist/lba2ds-<version>.apk
+# the debug key does. Output: dist/lba2ds.apk, the name the releases publish
+# it under, so the latest release has a stable download link.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -41,5 +42,6 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 # The app's own release version (android-ds/app/build.gradle.kts), not the engine's.
 VERSION="$(sed -n 's/^val releaseVersion = "\(.*\)"/\1/p' app/build.gradle.kts)"
 mkdir -p "$REPO_ROOT/dist"
-cp app/build/outputs/apk/release/app-release.apk "$REPO_ROOT/dist/lba2ds-$VERSION.apk"
-echo "built: dist/lba2ds-$VERSION.apk"
+# The file name carries no version; the version lives in the APK (versionName).
+cp app/build/outputs/apk/release/app-release.apk "$REPO_ROOT/dist/lba2ds.apk"
+echo "built: dist/lba2ds.apk ($VERSION)"

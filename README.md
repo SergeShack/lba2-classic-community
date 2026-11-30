@@ -13,8 +13,9 @@ This fork keeps the community engine as it is and adds the second screen, touch 
 ---
 ## Install
 
-1. Download `lba2ds-X.Y.Z.apk` from the [latest release](https://github.com/SergeShack/lba2-classic-community/releases/latest)
-   and install it. It is its own app, **LBA2-DS**, and installs next to the upstream Android build without touching its
+1. Download [`lba2ds.apk`](https://github.com/SergeShack/lba2-classic-community/releases/latest/download/lba2ds.apk), the
+   [latest release](https://github.com/SergeShack/lba2-classic-community/releases/latest) (older ones are on the
+   [releases page](https://github.com/SergeShack/lba2-classic-community/releases)), and install it. It is its own app, **LBA2-DS**, and installs next to the upstream Android build without touching its
    files.
 2. Copy your game data to **`/sdcard/LBA2-DS/`**: the contents of the `Common` folder of the GOG or Steam *Twinsen's
    Little Big Adventure 2 Classic* install (`LBA2.HQR`, `RESS.HQR`, ..., with the `VIDEO` and `VOX` folders). Data
@@ -73,7 +74,7 @@ The APKs on the releases page are built this way. The engine is built as in the 
 bash scripts/dev/build-sdl3-android.sh      # once
 export ANDROID_NDK=<NDK r28 or later> SDL3_ANDROID_DIR=$PWD/out/android/sdl3-install
 export ANDROID_HOME=<Android SDK> JAVA_HOME=<JDK 17 or later>
-bash scripts/dev/build-android-ds.sh        # dist/lba2ds-<version>.apk
+bash scripts/dev/build-android-ds.sh        # dist/lba2ds.apk
 ```
 
 How the two screens work together, and how to test the panel from adb: [docs/ANDROID_DS.md](docs/ANDROID_DS.md).

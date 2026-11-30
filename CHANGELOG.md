@@ -12,6 +12,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### LBA2-DS
 
+- The APK is published as `lba2ds.apk`, without the version in its name, so
+  `releases/latest/download/lba2ds.apk` always fetches the latest release. The
+  version is still inside it (versionName 1.1.0, versionCode 10100).
 - The camera now starts as **Outdoors: Auto** and **Indoors: Follow**. A
   `lba2.cfg` written by LBA2-DS 1.0 that still holds them at the old default
   (Classic) is switched once on the first boot (`FollowCamDefaults: 2`);
